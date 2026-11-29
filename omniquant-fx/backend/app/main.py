@@ -43,19 +43,19 @@ DASHBOARD_CACHE_TTL_SEC = 3.5
 
 # Multi-Account Registry populated every 2.5s by Amaterasu X Master Bridges (Acc 1, Acc 5 & Acc 6)
 ACCOUNT_LABELS: Dict[int, Tuple[str, str]] = {
-    5100221532: ("AKAUN 1 · DRAGON CENT", "USC"),
+    5100221532: ("AKAUN 1 · DRAGON CENT (0.2x7)", "USC"),
     5100242908: ("AKAUN 5 · WAN FAROUK ($5K STD)", "USD"),
-    5100256422: ("AKAUN 6 · STANDARD (0.03x3)", "USD"),
+    5100256422: ("AKAUN 6 · MOHD RUDI (0.03x3)", "USD"),
 }
 RETIRED_ACCOUNT_LOGINS = {5100221533, 5100207348, 5100221534, 5100209626, 5100227599}
 SYNCED_MT5_ACCOUNTS: Dict[int, Dict] = {}
 
-# Persistent Per-Account Trading Switch (Boss Mandate: Acc 1 OFF, Acc 5 ON, Acc 6 ON!)
+# Persistent Per-Account Trading Switch (Boss Mandate: ALL 3 ACCOUNTS ON following Account 5 Engine!)
 ACCOUNT_CONTROLS_FILE = Path(__file__).resolve().parent.parent / "account_controls.json"
 DEFAULT_ACCOUNT_TRADING_ENABLED: Dict[str, bool] = {
-    "5100221532": False,  # AKAUN 1 -> OFF (LOCKED BY BOSS)
-    "5100242908": True,   # AKAUN 5 -> ON  (ACTIVE)
-    "5100256422": True,   # AKAUN 6 -> ON  (ACTIVE - 0.03 LOT x 3 POS/PAIR)
+    "5100221532": True,   # AKAUN 1 -> ON (ACTIVE - 0.20 LOT x 7 XAUUSD)
+    "5100242908": True,   # AKAUN 5 -> ON (ACTIVE - MASTER TEMPLATE)
+    "5100256422": True,   # AKAUN 6 -> ON (ACTIVE - 0.03 LOT x 3 POS/PAIR)
 }
 
 
@@ -86,9 +86,6 @@ def is_account_trading_allowed(login_id: int | str) -> bool:
     key = str(login_id).strip()
     if key in ACCOUNT_TRADING_ENABLED:
         return bool(ACCOUNT_TRADING_ENABLED[key])
-    # Default: Account 1 OFF, Account 5 ON
-    if key == "5100221532":
-        return False
     return True
 
 

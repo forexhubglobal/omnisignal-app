@@ -814,10 +814,10 @@ class AmaterasuBridge:
             print(f"{Colors.YELLOW}🛡️ [PAIR DITAPIS] Simbol #{clean_raw_sym} ditolak. Hanya {', '.join(allowed_pairs)} dibenarkan mengikut arahan bos.{Colors.RESET}")
             return None
 
-        # 0.0 ARAHAN MUTLAK BOS: SUIS PER-AKAUN (Akaun 1 OFF, Akaun 5 ON)
+        # 0.0 ARAHAN MUTLAK BOS: SUIS PER-AKAUN (Semua 3 Akaun Aktif ON mengikut Enjin Akaun 5!)
         acc_chk = mt5.account_info()
         cur_login_str = str(acc_chk.login) if acc_chk else str(self.config.get("mt5_login", ""))
-        def_acc_on = False if cur_login_str == "5100221532" else True
+        def_acc_on = True
         if not getattr(self, "account_trading_enabled", def_acc_on):
             self.last_order_reject_reason = f"ACCOUNT_OFF:{cur_login_str}"
             print(f"{Colors.RED}{Colors.BOLD}🛑 [AKAUN OFF - ARAHAN BOS] Akaun #{cur_login_str} sedang OFF! Order #{clean_raw_sym} ditahan sehingga arahan baharu.{Colors.RESET}")
@@ -913,28 +913,34 @@ class AmaterasuBridge:
         is_acc5 = (login_s == "5100242908")
         is_acc6 = (login_s == "5100256422")
         is_dragon = (login_s == "5100221532")
-        default_max_lots = 1.50 if is_acc5 else (0.45 if is_acc6 else (2.50 if is_dragon else (1.50 if getattr(self, "is_cent_account", True) else 0.30)))
+        default_max_lots = 1.50 if is_acc5 else (0.45 if is_acc6 else (2.60 if is_dragon else (1.50 if getattr(self, "is_cent_account", True) else 0.30)))
         max_tot_vol = float(self.config.get("max_account_lots", default_max_lots))
         if is_acc5:
             max_tot_vol = max(max_tot_vol, 1.50)
-        default_max_pos = 24 if (is_acc5 or is_dragon) else (9 if is_acc6 else 8)
+        elif is_dragon:
+            max_tot_vol = max(max_tot_vol, 2.60)
+        default_max_pos = 24 if is_acc5 else (13 if is_dragon else (9 if is_acc6 else 8))
         max_total_pos = int(self.config.get("max_account_positions", default_max_pos))
         if is_acc5:
             max_total_pos = max(max_total_pos, 24)
+        elif is_dragon:
+            max_total_pos = max(max_total_pos, 13)
         if tot_vol >= max_tot_vol or len(all_pos_raw) >= max_total_pos:
             self.last_order_reject_reason = f"MAX_EXPOSURE:{tot_vol:.2f}lot/{len(all_pos_raw)}pos"
             print(f"{Colors.RED}🛑 [MAX EXPOSURE GUARD] Jumlah lot akaun ({tot_vol:.2f} >= {max_tot_vol}) atau posisi ({len(all_pos_raw)} >= {max_total_pos}) telah mencapai had maksimum keselamatan akaun (Max {max_total_pos})! Menolak order baharu.{Colors.RESET}")
             return None
 
         # STRICT SETUP LIMIT PER SYMBOL:
-        # 👑 KEDAULATAN MANUAL TENGKU KHAIRI: Hanya mengira posisi milik Bot AmaterasuX! Posisi manual tidak dihadkan.
-        default_gold_max = 16 if (is_acc5 or is_dragon) else (3 if is_acc6 else 4)
+        # 👑 KEDAULATAN MANUAL TENGKU KHAIRI: Hanya mengira posisi milik Bot AmaterasuX! Posisi manual tidak disentuh.
+        default_gold_max = 16 if is_acc5 else (7 if is_dragon else (3 if is_acc6 else 4))
         cfg_gold_max = int(self.config.get("max_gold_positions", default_gold_max))
         if is_acc5:
             cfg_gold_max = max(cfg_gold_max, 16)
+        elif is_dragon:
+            cfg_gold_max = int(self.config.get("max_gold_positions", 7))
         elif is_acc6:
             cfg_gold_max = int(self.config.get("max_gold_positions", 3))
-        default_sym_max = 3 if is_acc6 else 4
+        default_sym_max = 3 if (is_acc6 or is_dragon) else 4
         max_allowed_layers = cfg_gold_max if clean_raw_sym == "XAUUSD" else int(self.config.get("max_symbol_positions", default_sym_max))
         existing_symbol_orders = [
             p for p in (mt5.positions_get() or [])
@@ -1358,10 +1364,10 @@ class AmaterasuBridge:
         if not sig_id or sig_id in self.executed_signal_ids:
             return
 
-        # PER-ACCOUNT TRADING SWITCH (Akaun 5 #5100242908 = ON, Akaun 1 #5100221532 = OFF sehingga arahan Bos!)
+        # PER-ACCOUNT TRADING SWITCH (Semua 3 Akaun ON mengikut Enjin Akaun 5!)
         acc_chk = mt5.account_info()
         cur_login_str = str(acc_chk.login) if acc_chk else str(self.config.get("mt5_login", ""))
-        def_acc_on = False if cur_login_str == "5100221532" else True
+        def_acc_on = True
         if not getattr(self, "account_trading_enabled", def_acc_on):
             now_t = time.time()
             if (now_t - getattr(self, "last_acc_off_log", 0)) > 60:
@@ -1369,7 +1375,7 @@ class AmaterasuBridge:
                 print(f"{Colors.YELLOW}⏸️ [AKAUN OFF - ARAHAN BOS] Akaun #{cur_login_str} sedang OFF. Signal diabaikan sehingga arahan baharu.{Colors.RESET}")
             return
 
-        # TARGET ACCOUNT GUARD: Jika isyarat disasarkan kepada akaun tertentu (cth: Akaun 3 #5100209626)
+        # TARGET ACCOUNT GUARD: Jika isyarat disasarkan kepada akaun tertentu
         target_acc = sig.get("targetAccount")
         if target_acc:
             acc_info = mt5.account_info()
@@ -1388,18 +1394,18 @@ class AmaterasuBridge:
         if status != "ACTIVE":
             return
 
-        # WHITELIST GUARD: Hanya Pair Pilihan Bos (XAUUSD, USDCHF, EURUSD, USDCAD, USDJPY)
-        allowed_pairs = self.config.get("allowed_pairs", ["XAUUSD", "USDCHF", "EURUSD", "USDCAD", "USDJPY"])
+        # WHITELIST GUARD: Hanya Pair Pilihan Akaun 5 (XAUUSD, USDCHF, EURUSD)
+        allowed_pairs = self.config.get("allowed_pairs", ["XAUUSD", "USDCHF", "EURUSD"])
         clean_sym = str(sig.get("symbol", "")).split('.')[0].upper()
         if allowed_pairs and clean_sym not in [p.upper() for p in allowed_pairs]:
             return
 
         is_omni_scalp = str(sig_id).startswith("OMNI-")
 
-        # 0.0 ARAHAN MUTLAK BOS: SUIS PER-AKAUN (Akaun 1 OFF, Akaun 5 ON)
+        # 0.0 ARAHAN MUTLAK BOS: SUIS PER-AKAUN (Semua 3 Akaun Aktif ON mengikut Enjin Akaun 5!)
         acc_chk = mt5.account_info()
         cur_login_str = str(acc_chk.login) if acc_chk else str(self.config.get("mt5_login", ""))
-        def_acc_on = False if cur_login_str == "5100221532" else True
+        def_acc_on = True
         if not getattr(self, "account_trading_enabled", def_acc_on):
             print(f"{Colors.RED}{Colors.BOLD}🛑 [AKAUN OFF - ARAHAN BOS] Akaun #{cur_login_str} sedang OFF! Order #{clean_sym} ditahan sehingga arahan baharu.{Colors.RESET}")
             return None
@@ -1437,13 +1443,26 @@ class AmaterasuBridge:
             return
 
         order_records = []
-        if is_omni_scalp:
-            scalp_layers = int(
-                self.config.get(
-                    "omni_scalp_positions_per_pair",
-                    3 if str(getattr(self, "login", "")) == "5100256422" else 1,
-                )
-            )
+        login_cur = str(getattr(self, "login", ""))
+        if login_cur == "5100221532" and clean_sym == "XAUUSD":
+            # Arahan Bos Akaun 1 (#5100221532): 0.20 lot x 7 Posisi XAUUSD mengikut enjin Akaun 5 (3x TP1, 2x TP2, 2x TP3)!
+            tp_plan = (1, 1, 1, 2, 2, 3, 3)
+            print(f"{Colors.CYAN}🐉 [AKAUN 1 · ENJIN AKAUN 5] Membuka 7 Posisi (0.20 lot x 7) #{clean_sym} {sig.get('type')}...{Colors.RESET}")
+            for tp_lvl in tp_plan:
+                ord_l = self.execute_order(sig, tp_target=tp_lvl)
+                if ord_l:
+                    order_records.append(ord_l)
+                time.sleep(0.18)
+        elif login_cur == "5100256422":
+            # Arahan Bos Akaun 6 (#5100256422): 0.03 lot x 3 Posisi setiap pair (TP1, TP2, TP3) mengikut enjin Akaun 5!
+            print(f"{Colors.CYAN}🎯 [AKAUN 6 · ENJIN AKAUN 5] Membuka 3 Posisi (0.03 lot x 3) #{clean_sym} {sig.get('type')}...{Colors.RESET}")
+            for tp_lvl in (1, 2, 3):
+                ord_l = self.execute_order(sig, tp_target=tp_lvl)
+                if ord_l:
+                    order_records.append(ord_l)
+                time.sleep(0.18)
+        elif is_omni_scalp:
+            scalp_layers = int(self.config.get("omni_scalp_positions_per_pair", 1))
             if scalp_layers >= 3:
                 print(f"{Colors.CYAN}🎯 [OMNIQUANT 3-LAYER SCALP] Membuka 3 Posisi (TP1, TP2, TP3) #{clean_sym} {sig.get('type')} ({sig.get('confidence')}%)...{Colors.RESET}")
                 for tp_lvl in (1, 2, 3):
@@ -2068,7 +2087,7 @@ class AmaterasuBridge:
             try:
                 acc_chk = mt5.account_info()
                 cur_login_str = str(acc_chk.login) if acc_chk else str(self.config.get("mt5_login", ""))
-                def_acc_on = False if cur_login_str == "5100221532" else True
+                def_acc_on = True
                 if getattr(self, "account_trading_enabled", def_acc_on):
                     omni_url = str(self.config.get("omniquant_url", "http://127.0.0.1:8005")).rstrip("/")
                     if omni_url:
@@ -2183,9 +2202,25 @@ class AmaterasuBridge:
                         if deals:
                             deposits = sum(d.profit for d in deals if d.type == 2 and d.profit > 0)
                             total_wd = sum(abs(d.profit) for d in deals if d.type == 2 and d.profit < 0)
-                            trade_profit = sum(d.profit for d in deals if d.entry == 1)
-                            closed_trades = len([d for d in deals if d.entry == 1])
-                            won_trades = len([d for d in deals if d.entry == 1 and d.profit > 0])
+                            # Kira HANYA Auto-Trade Bot (asingkan manual entry Magic 0 mengikut arahan Bos!)
+                            bot_pos_ids = {
+                                int(d.position_id) for d in deals
+                                if int(getattr(d, "entry", -1)) == 0 and (
+                                    int(getattr(d, "magic", 0) or 0) > 0
+                                    or any(t in str(getattr(d, "comment", "") or "").lower() for t in ("amaterasu", "coachazwan", "omniquant"))
+                                )
+                            }
+                            auto_out = [
+                                d for d in deals
+                                if int(getattr(d, "entry", -1)) in (1, 2, 3) and (
+                                    int(getattr(d, "magic", 0) or 0) > 0
+                                    or int(getattr(d, "position_id", 0) or 0) in bot_pos_ids
+                                    or any(t in str(getattr(d, "comment", "") or "").lower() for t in ("amaterasu", "coachazwan", "omniquant"))
+                                )
+                            ]
+                            trade_profit = sum((d.profit + getattr(d, "swap", 0.0) + getattr(d, "commission", 0.0)) for d in auto_out)
+                            closed_trades = len(auto_out)
+                            won_trades = len([d for d in auto_out if (d.profit + getattr(d, "swap", 0.0) + getattr(d, "commission", 0.0)) > 0])
                             winrate = round((won_trades / closed_trades * 100), 1) if closed_trades > 0 else 100.0
                     except Exception:
                         pass
