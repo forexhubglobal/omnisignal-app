@@ -41,19 +41,21 @@ GATEKEEPER_AUDIT_LOG: Deque[Dict] = deque(maxlen=25)
 DASHBOARD_RAM_CACHE: Dict[Tuple[str, str, str, bool], Tuple[float, Dict]] = {}
 DASHBOARD_CACHE_TTL_SEC = 3.5
 
-# Multi-Account Registry populated every 2.5s by Amaterasu X Master Bridges (Acc 1 #5100221532 & Acc 5 #5100242908)
+# Multi-Account Registry populated every 2.5s by Amaterasu X Master Bridges (Acc 1, Acc 5 & Acc 6)
 ACCOUNT_LABELS: Dict[int, Tuple[str, str]] = {
     5100221532: ("AKAUN 1 · DRAGON CENT", "USC"),
     5100242908: ("AKAUN 5 · WAN FAROUK ($5K STD)", "USD"),
+    5100256422: ("AKAUN 6 · STANDARD (0.03x3)", "USD"),
 }
 RETIRED_ACCOUNT_LOGINS = {5100221533, 5100207348, 5100221534, 5100209626, 5100227599}
 SYNCED_MT5_ACCOUNTS: Dict[int, Dict] = {}
 
-# Persistent Per-Account Trading Switch (Boss Mandate: Acc 5 ON, Acc 1 OFF until further notice!)
+# Persistent Per-Account Trading Switch (Boss Mandate: Acc 1 OFF, Acc 5 ON, Acc 6 ON!)
 ACCOUNT_CONTROLS_FILE = Path(__file__).resolve().parent.parent / "account_controls.json"
 DEFAULT_ACCOUNT_TRADING_ENABLED: Dict[str, bool] = {
     "5100221532": False,  # AKAUN 1 -> OFF (LOCKED BY BOSS)
     "5100242908": True,   # AKAUN 5 -> ON  (ACTIVE)
+    "5100256422": True,   # AKAUN 6 -> ON  (ACTIVE - 0.03 LOT x 3 POS/PAIR)
 }
 
 
@@ -119,8 +121,8 @@ def _build_synced_accounts_view(direct_ipc: Dict) -> List[Dict]:
                     "source": "DIRECT_IPC",
                 }
 
-    # Always return Account 1 (#5100221532) and Account 5 (#5100242908) first, plus any newly added active accounts
-    priority_logins = [5100221532, 5100242908]
+    # Always return Account 1 (#5100221532), Account 5 (#5100242908), and Account 6 (#5100256422) first
+    priority_logins = [5100221532, 5100242908, 5100256422]
     for extra_login in list(SYNCED_MT5_ACCOUNTS.keys()):
         if extra_login not in priority_logins and extra_login not in RETIRED_ACCOUNT_LOGINS:
             priority_logins.append(extra_login)
@@ -347,6 +349,10 @@ async def receive_amaterasu_bridge_heartbeat(request: Request):
             SYNCED_MT5_ACCOUNTS.pop(lg, None)
             return {"ok": True, "ignored": True, "accountTradingEnabled": False}
         lbl, def_ccy = ACCOUNT_LABELS.get(lg, (f"MT5 MASTER #{lg}", "USD"))
+        holder = str(acc_info.get("name") or "").strip().upper()
+        if lg == 5100256422 and holder:
+            short_h = " ".join(holder.split()[:2])
+            lbl = f"AKAUN 6 · {short_h} (0.03x3)"
         formatted_pos = [
             {
                 "ticket": int(p.get("ticket", 0)),

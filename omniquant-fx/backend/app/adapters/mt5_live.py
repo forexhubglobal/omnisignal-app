@@ -24,6 +24,7 @@ RETIRED_FOLDER_TOKENS = ("acc2", "acc3", "acc4", "master2", "master3", "master4"
 
 KNOWN_MT5_PATHS = [
     r"C:\VersusTrade_Acc5\terminal64.exe",
+    r"C:\VersusTrade_Acc6\terminal64.exe",
     r"C:\VersusTrade_Acc1\terminal64.exe",
     r"C:\Program Files\Versus Trade MetaTrader 5 Terminal\terminal64.exe",
     r"C:\Program Files\MetaTrader 5 EXNESS\terminal64.exe",
@@ -35,6 +36,7 @@ def _load_all_bridge_configs() -> List[Dict]:
     configs: List[Dict] = []
     search_paths = [
         r"C:\AmaterasuX_Acc5\bridge_config.json",
+        r"C:\AmaterasuX_Acc6\bridge_config.json",
         r"C:\AmaterasuX\bridge_config.json",
         r"C:\AmaterasuX_Acc1\bridge_config.json",
         r"C:\Users\US\.gemini\antigravity\scratch\trading-academy-app\bridge_config.json",

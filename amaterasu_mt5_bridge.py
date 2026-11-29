@@ -175,6 +175,7 @@ class AmaterasuBridge:
         if not init_ok:
             # Check standard known terminal paths if default init fails
             candidates = [
+                r"C:\VersusTrade_Acc6\terminal64.exe",
                 r"C:\VersusTrade_Acc5\terminal64.exe",
                 r"C:\VersusTrade_Acc1\terminal64.exe",
                 r"C:\Program Files\Versus Trade MetaTrader 5 Terminal\terminal64.exe",
@@ -908,13 +909,15 @@ class AmaterasuBridge:
         # HARD CEILING: Maximum Total Account Open Lots & Positions (Anti-Overtrading & Anti-Liquidation)
         all_pos_raw = mt5.positions_get() or []
         tot_vol = sum(p.volume for p in all_pos_raw)
-        is_acc5 = (str(getattr(self, "login", "")) == "5100242908")
-        is_dragon = (str(getattr(self, "login", "")) == "5100221532")
-        default_max_lots = 1.50 if is_acc5 else (2.50 if is_dragon else (1.50 if getattr(self, "is_cent_account", True) else 0.30))
+        login_s = str(getattr(self, "login", ""))
+        is_acc5 = (login_s == "5100242908")
+        is_acc6 = (login_s == "5100256422")
+        is_dragon = (login_s == "5100221532")
+        default_max_lots = 1.50 if is_acc5 else (0.45 if is_acc6 else (2.50 if is_dragon else (1.50 if getattr(self, "is_cent_account", True) else 0.30)))
         max_tot_vol = float(self.config.get("max_account_lots", default_max_lots))
         if is_acc5:
             max_tot_vol = max(max_tot_vol, 1.50)
-        default_max_pos = 24 if (is_acc5 or is_dragon) else 8
+        default_max_pos = 24 if (is_acc5 or is_dragon) else (9 if is_acc6 else 8)
         max_total_pos = int(self.config.get("max_account_positions", default_max_pos))
         if is_acc5:
             max_total_pos = max(max_total_pos, 24)
@@ -923,13 +926,16 @@ class AmaterasuBridge:
             print(f"{Colors.RED}🛑 [MAX EXPOSURE GUARD] Jumlah lot akaun ({tot_vol:.2f} >= {max_tot_vol}) atau posisi ({len(all_pos_raw)} >= {max_total_pos}) telah mencapai had maksimum keselamatan akaun (Max {max_total_pos})! Menolak order baharu.{Colors.RESET}")
             return None
 
-        # STRICT 1-SETUP PER SYMBOL:
+        # STRICT SETUP LIMIT PER SYMBOL:
         # 👑 KEDAULATAN MANUAL TENGKU KHAIRI: Hanya mengira posisi milik Bot AmaterasuX! Posisi manual tidak dihadkan.
-        default_gold_max = 16 if (is_acc5 or is_dragon) else 4
+        default_gold_max = 16 if (is_acc5 or is_dragon) else (3 if is_acc6 else 4)
         cfg_gold_max = int(self.config.get("max_gold_positions", default_gold_max))
         if is_acc5:
             cfg_gold_max = max(cfg_gold_max, 16)
-        max_allowed_layers = cfg_gold_max if clean_raw_sym == "XAUUSD" else int(self.config.get("max_symbol_positions", 4))
+        elif is_acc6:
+            cfg_gold_max = int(self.config.get("max_gold_positions", 3))
+        default_sym_max = 3 if is_acc6 else 4
+        max_allowed_layers = cfg_gold_max if clean_raw_sym == "XAUUSD" else int(self.config.get("max_symbol_positions", default_sym_max))
         existing_symbol_orders = [
             p for p in (mt5.positions_get() or [])
             if p.symbol.split('.')[0].upper() == clean_raw_sym and (p.magic == self.magic_number or (p.comment and p.comment.startswith(("AmaterasuX", "CoachAzwanDollarMaker"))))
@@ -1432,11 +1438,24 @@ class AmaterasuBridge:
 
         order_records = []
         if is_omni_scalp:
-            # High-Frequency M5 Sniper Scalp: Buka 1 posisi bersih bersasarkan TP2 (~2.2x ATR) supaya tidak over-layer!
-            print(f"{Colors.CYAN}🎯 [OMNIQUANT SNIPER SCALP] Melaksanakan 1 Posisi Bersih #{clean_sym} {sig.get('type')} ({sig.get('confidence')}%)...{Colors.RESET}")
-            ord_sniper = self.execute_order(sig, tp_target=2)
-            if ord_sniper:
-                order_records.append(ord_sniper)
+            scalp_layers = int(
+                self.config.get(
+                    "omni_scalp_positions_per_pair",
+                    3 if str(getattr(self, "login", "")) == "5100256422" else 1,
+                )
+            )
+            if scalp_layers >= 3:
+                print(f"{Colors.CYAN}🎯 [OMNIQUANT 3-LAYER SCALP] Membuka 3 Posisi (TP1, TP2, TP3) #{clean_sym} {sig.get('type')} ({sig.get('confidence')}%)...{Colors.RESET}")
+                for tp_lvl in (1, 2, 3):
+                    ord_l = self.execute_order(sig, tp_target=tp_lvl)
+                    if ord_l:
+                        order_records.append(ord_l)
+                    time.sleep(0.18)
+            else:
+                print(f"{Colors.CYAN}🎯 [OMNIQUANT SNIPER SCALP] Melaksanakan 1 Posisi Bersih #{clean_sym} {sig.get('type')} ({sig.get('confidence')}%)...{Colors.RESET}")
+                ord_sniper = self.execute_order(sig, tp_target=2)
+                if ord_sniper:
+                    order_records.append(ord_sniper)
         elif self.execution_mode == "SPLIT_TP":
             rounds = 3 if clean_sym == "XAUUSD" and int(self.config.get("max_gold_positions", 9)) >= 9 else 1
             total_layers = 3 * rounds
@@ -2176,6 +2195,7 @@ class AmaterasuBridge:
                         "profit": float(acc.profit),
                         "margin": float(acc.margin),
                         "login": int(acc.login),
+                        "name": str(getattr(acc, "name", "")),
                         "currency": str(getattr(acc, "currency", "USD")),
                         "server": str(getattr(acc, "server", "VersusTrade-Live1")),
                         "deposits": float(deposits),

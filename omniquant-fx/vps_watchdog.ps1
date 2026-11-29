@@ -87,7 +87,18 @@ while ($true) {
         }
     }
 
-    # 4. Auto-Heal MT5 Bridges (Master 1 & Master 5) if stopped
+    # 4. Auto-Heal MT5 Terminal 6 & Bridges (Master 1, Master 5 & Master 6) if stopped
+    $t6Exe = "C:\VersusTrade_Acc6\terminal64.exe"
+    $t6Ini = "C:\VersusTrade_Acc6\Config\startup.ini"
+    if (Test-Path $t6Exe) {
+        $runT6 = Get-Process -Name "terminal64" -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $t6Exe }
+        if (-not $runT6) {
+            $t6Args = if (Test-Path $t6Ini) { "/portable /config:`"$t6Ini`"" } else { "/portable" }
+            Start-Process -FilePath $t6Exe -ArgumentList $t6Args -WorkingDirectory "C:\VersusTrade_Acc6" -WindowStyle Minimized
+            Start-Sleep -Seconds 4
+        }
+    }
+
     $pyWin = $null
     foreach ($pc in @(
         "C:\Users\Administrator\AppData\Local\Programs\Python\Python311\pythonw.exe",
@@ -98,7 +109,7 @@ while ($true) {
     }
     if ($pyWin) {
         $allBridges = Get-WmiObject Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match "amaterasu_mt5_bridge\.py" }
-        foreach ($bDir in @("C:\AmaterasuX", "C:\AmaterasuX_Acc5")) {
+        foreach ($bDir in @("C:\AmaterasuX", "C:\AmaterasuX_Acc5", "C:\AmaterasuX_Acc6")) {
             $bScript = Join-Path $bDir "amaterasu_mt5_bridge.py"
             if (Test-Path $bScript) {
                 $isUp = $false
