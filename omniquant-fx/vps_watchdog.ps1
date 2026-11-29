@@ -100,12 +100,25 @@ while ($true) {
     }
 
     $pyWin = $null
-    foreach ($pc in @(
-        "C:\Users\Administrator\AppData\Local\Programs\Python\Python311\pythonw.exe",
-        "C:\Users\US\AppData\Local\Programs\Python\Python311\pythonw.exe",
-        "C:\Program Files\Python311\pythonw.exe"
-    )) {
-        if (Test-Path $pc) { $pyWin = $pc; break }
+    $cmdPyw = Get-Command "pythonw.exe" -ErrorAction SilentlyContinue
+    if ($cmdPyw -and $cmdPyw.Source) { $pyWin = $cmdPyw.Source }
+    if (-not $pyWin) {
+        $cmdPy = Get-Command "python.exe" -ErrorAction SilentlyContinue
+        if ($cmdPy -and $cmdPy.Source) {
+            $candPyw = Join-Path (Split-Path -Parent $cmdPy.Source) "pythonw.exe"
+            $pyWin = if (Test-Path $candPyw) { $candPyw } else { $cmdPy.Source }
+        }
+    }
+    if (-not $pyWin) {
+        foreach ($pc in @(
+            "C:\Users\Administrator\AppData\Local\Programs\Python\Python312\pythonw.exe",
+            "C:\Users\Administrator\AppData\Local\Programs\Python\Python311\pythonw.exe",
+            "C:\Users\US\AppData\Local\Programs\Python\Python311\pythonw.exe",
+            "C:\Program Files\Python312\pythonw.exe",
+            "C:\Program Files\Python311\pythonw.exe"
+        )) {
+            if (Test-Path $pc) { $pyWin = $pc; break }
+        }
     }
     if ($pyWin) {
         $allBridges = Get-WmiObject Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match "amaterasu_mt5_bridge\.py" }
