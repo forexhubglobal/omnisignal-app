@@ -45,9 +45,8 @@ DASHBOARD_CACHE_TTL_SEC = 3.5
 ACCOUNT_LABELS: Dict[int, Tuple[str, str]] = {
     5100221532: ("AKAUN 1 · DRAGON CENT", "USC"),
     5100242908: ("AKAUN 5 · WAN FAROUK ($5K STD)", "USD"),
-    5100221534: ("AKAUN 3 · TIGER STANDARD", "USD"),
-    5100209626: ("AKAUN 3 · TIGER STANDARD", "USD"),
 }
+RETIRED_ACCOUNT_LOGINS = {5100221533, 5100207348, 5100221534, 5100209626, 5100227599}
 SYNCED_MT5_ACCOUNTS: Dict[int, Dict] = {}
 
 # Persistent Per-Account Trading Switch (Boss Mandate: Acc 5 ON, Acc 1 OFF until further notice!)
@@ -93,33 +92,37 @@ def is_account_trading_allowed(login_id: int | str) -> bool:
 
 def _build_synced_accounts_view(direct_ipc: Dict) -> List[Dict]:
     now_ts = time.time()
-    # Seed from direct local IPC if present
+    for ret_id in RETIRED_ACCOUNT_LOGINS:
+        SYNCED_MT5_ACCOUNTS.pop(ret_id, None)
+
+    # Seed from direct local IPC if present (ignore retired Accounts 2, 3, 4)
     if direct_ipc.get("connected") and direct_ipc.get("account_login"):
         ipc_login = int(direct_ipc["account_login"])
-        lbl, def_ccy = ACCOUNT_LABELS.get(ipc_login, (f"MT5 MASTER #{ipc_login}", direct_ipc.get("currency", "USD")))
-        existing = SYNCED_MT5_ACCOUNTS.get(ipc_login)
-        if not existing or (now_ts - float(existing.get("last_seen_epoch", 0))) > 8.0:
-            SYNCED_MT5_ACCOUNTS[ipc_login] = {
-                "login": ipc_login,
-                "label": lbl,
-                "connected": True,
-                "broker_server": direct_ipc.get("broker_server") or "VersusTrade-Live1",
-                "balance": direct_ipc.get("balance", 0.0),
-                "equity": direct_ipc.get("equity", 0.0),
-                "floating_pnl": direct_ipc.get("floating_pnl", 0.0),
-                "currency": direct_ipc.get("currency") or def_ccy,
-                "win_rate": 0.0,
-                "realized_profit": 0.0,
-                "open_positions_count": direct_ipc.get("open_positions_count", 0),
-                "positions": direct_ipc.get("positions", []),
-                "last_seen_epoch": now_ts,
-                "source": "DIRECT_IPC",
-            }
+        if ipc_login not in RETIRED_ACCOUNT_LOGINS:
+            lbl, def_ccy = ACCOUNT_LABELS.get(ipc_login, (f"MT5 MASTER #{ipc_login}", direct_ipc.get("currency", "USD")))
+            existing = SYNCED_MT5_ACCOUNTS.get(ipc_login)
+            if not existing or (now_ts - float(existing.get("last_seen_epoch", 0))) > 8.0:
+                SYNCED_MT5_ACCOUNTS[ipc_login] = {
+                    "login": ipc_login,
+                    "label": lbl,
+                    "connected": True,
+                    "broker_server": direct_ipc.get("broker_server") or "VersusTrade-Live1",
+                    "balance": direct_ipc.get("balance", 0.0),
+                    "equity": direct_ipc.get("equity", 0.0),
+                    "floating_pnl": direct_ipc.get("floating_pnl", 0.0),
+                    "currency": direct_ipc.get("currency") or def_ccy,
+                    "win_rate": 0.0,
+                    "realized_profit": 0.0,
+                    "open_positions_count": direct_ipc.get("open_positions_count", 0),
+                    "positions": direct_ipc.get("positions", []),
+                    "last_seen_epoch": now_ts,
+                    "source": "DIRECT_IPC",
+                }
 
-    # Always return Account 1 (#5100221532) and Account 5 (#5100242908) first, plus any other active synced accounts
+    # Always return Account 1 (#5100221532) and Account 5 (#5100242908) first, plus any newly added active accounts
     priority_logins = [5100221532, 5100242908]
     for extra_login in list(SYNCED_MT5_ACCOUNTS.keys()):
-        if extra_login not in priority_logins:
+        if extra_login not in priority_logins and extra_login not in RETIRED_ACCOUNT_LOGINS:
             priority_logins.append(extra_login)
 
     cards: List[Dict] = []
@@ -340,6 +343,9 @@ async def receive_amaterasu_bridge_heartbeat(request: Request):
     open_pos = body.get("openPositions") or []
     if acc_info and acc_info.get("login"):
         lg = int(acc_info["login"])
+        if lg in RETIRED_ACCOUNT_LOGINS:
+            SYNCED_MT5_ACCOUNTS.pop(lg, None)
+            return {"ok": True, "ignored": True, "accountTradingEnabled": False}
         lbl, def_ccy = ACCOUNT_LABELS.get(lg, (f"MT5 MASTER #{lg}", "USD"))
         formatted_pos = [
             {

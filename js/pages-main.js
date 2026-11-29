@@ -492,11 +492,9 @@ window.updateProjectionCalc = function(vaultId, val) {
 };
 
 function getCopytradeCardHTML(vaultId = (window.activeCopytradeVault || 1)) {
-  const vNum = Number(vaultId) || 1;
-  const isV1 = vNum === 1;
-  const isV2 = vNum === 2;
-  const isV3 = vNum === 3;
-  const isV4 = vNum === 4;
+  const vNum = Number(vaultId) === 5 ? 5 : 1;
+  const isV5 = vNum === 5;
+  const isV1 = !isV5;
 
   const cp1 = (AppState && AppState.copytrade) || {
     id: "master-1",
@@ -511,63 +509,27 @@ function getCopytradeCardHTML(vaultId = (window.activeCopytradeVault || 1)) {
     netProfitUsc: 2979.26,
     allTimeProfitUsd: 29.79,
     growthPct: 29.79,
-    currentBalance: 12170.34,
-    currentEquity: 12979.26,
+    currentBalance: 10000.63,
+    currentEquity: 10000.63,
     winRate: 69.9
   };
 
-  const cp2 = (AppState && AppState.copytrade2) || {
-    id: "master-2",
-    name: "MANTIS",
-    avatar: "img/mantis.png",
-    masterAccount: "5100221533",
-    broker: "Versus Trade Ltd. (Live1)",
-    initialDeposit: 10000.0,
-    totalWithdrawn: 0.0,
-    totalWithdrawnUsd: 0.0,
-    allTimeProfitUsc: 3898.15,
-    netProfitUsc: 3898.15,
-    allTimeProfitUsd: 38.98,
-    growthPct: 38.98,
-    currentBalance: 13173.18,
-    currentEquity: 13898.15,
-    winRate: 71.2
-  };
-
-  const cp3 = (AppState && AppState.copytrade3) || {
-    id: "master-3",
-    name: "TIGER",
+  const cp5 = (AppState && AppState.copytrade5) || {
+    id: "master-5",
+    name: "WAN FAROUK",
     avatar: "img/tiger.png",
-    masterAccount: "5100221534",
+    masterAccount: "5100242908",
     broker: "Versus Trade Ltd. (Live1)",
-    initialDeposit: 1100.0,
+    initialDeposit: 5000.0,
     currency: "USD",
-    totalWithdrawn: 100.0,
-    totalWithdrawnUsd: 100.0,
-    allTimeProfitUsd: 757.39,
-    netProfitUsd: 757.39,
-    growthPct: 68.85,
-    currentBalance: 1626.69,
-    currentEquity: 1757.39,
-    winRate: 59.1
-  };
-
-  const cp4 = (AppState && AppState.copytrade4) || {
-    id: "master-4",
-    name: "MEZ EA",
-    avatar: "img/mez-ea.png",
-    masterAccount: "5100227599",
-    broker: "Versus Trade Ltd. (Live1)",
-    initialDeposit: 10012.20,
     totalWithdrawn: 0.0,
     totalWithdrawnUsd: 0.0,
-    allTimeProfitUsc: 1012.64,
-    netProfitUsc: 1012.64,
-    allTimeProfitUsd: 10.13,
-    growthPct: 10.11,
-    currentBalance: 10250.40,
-    currentEquity: 11024.84,
-    winRate: 100.0
+    allTimeProfitUsd: 0.0,
+    netProfitUsd: 0.0,
+    growthPct: 0.0,
+    currentBalance: 4517.32,
+    currentEquity: 4517.32,
+    winRate: 53.4
   };
 
   let cp;
@@ -576,97 +538,35 @@ function getCopytradeCardHTML(vaultId = (window.activeCopytradeVault || 1)) {
   let themeShadow = 'rgba(0, 230, 118, 0.15)';
   let themeBadge = 'MASTER 1 (DRAGON CENT+)';
 
-  if (isV4) {
-    themeColor = '#38bdf8';
-    themeBorder = 'rgba(56, 189, 248, 0.5)';
-    themeShadow = 'rgba(56, 189, 248, 0.2)';
-    themeBadge = (cp4 && cp4.badge) || 'MASTER 4 (MEZ EA CENT+)';
-    const growth4 = (cp4 && typeof cp4.growthPct === 'number') ? cp4.growthPct : 10.11;
-    const netProf4 = Number(cp4 && cp4.netProfitUsc !== undefined ? cp4.netProfitUsc : (cp4 && cp4.allTimeProfitUsc !== undefined ? cp4.allTimeProfitUsc : 1012.64));
-    const bal4 = Number(cp4 && cp4.currentBalance !== undefined ? cp4.currentBalance : 10250.40);
-    const eq4 = Number(cp4 && cp4.currentEquity !== undefined ? cp4.currentEquity : 11024.84);
-    const initDep4 = Number(cp4 && cp4.initialDeposit) || 10012.20;
-    const wd4Usc = Number(cp4 && cp4.totalWithdrawn !== undefined ? cp4.totalWithdrawn : 0.0);
-    const wd4Usd = Number(cp4 && cp4.totalWithdrawnUsd !== undefined ? cp4.totalWithdrawnUsd : (wd4Usc / 100));
-    cp = {
-      id: 4,
-      name: (cp4 && cp4.name) || "MEZ EA",
-      avatar: (cp4 && cp4.avatar) || "img/mez-ea.png",
-      masterAccount: "5100227599",
-      growthPct: growth4,
-      netProfitDisplay: (netProf4 >= 0 ? '+' : '-') + num(Math.abs(netProf4)) + ' USC',
-      allTimeProfitDisplay: (netProf4 >= 0 ? '+' : '-') + num(Math.abs(netProf4)) + ' USC',
-      usdProfitSubtitle: '(' + (netProf4 >= 0 ? '+$' : '-$') + Number(Math.abs(netProf4 / 100)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD)',
-      initialDepositDisplay: num(initDep4) + ' USC ($' + Number(initDep4 / 100).toFixed(2) + ' USD)',
-      currentEquityDisplay: num(eq4) + ' USC',
-      currentBalanceDisplay: num(bal4) + ' USC',
-      equitySubtitle: 'Baki Tunai: ' + num(bal4) + ' USC ($' + Number(bal4 / 100).toFixed(2) + ' USD)',
-      totalWithdrawn: wd4Usc,
-      totalWithdrawnDisplay: num(wd4Usc) + ' USC ($+' + wd4Usd.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD ✓)',
-      lastSync: (cp4 && cp4.lastSync) || 'Live',
-      isUsd: false,
-      winRate: (cp4 && cp4.winRate !== undefined) ? cp4.winRate : 100.0
-    };
-  } else if (isV3) {
+  if (isV5) {
     themeColor = '#f5c451';
     themeBorder = 'rgba(245, 196, 81, 0.5)';
     themeShadow = 'rgba(245, 196, 81, 0.2)';
-    themeBadge = 'MASTER 3 (TIGER $1,000 USD)';
-    const growth3 = (cp3 && typeof cp3.growthPct === 'number') ? cp3.growthPct : 68.85;
-    const netProf3 = Number(cp3 && cp3.netProfitUsd !== undefined ? cp3.netProfitUsd : (cp3 && cp3.allTimeProfitUsd !== undefined ? cp3.allTimeProfitUsd : 757.39));
-    const bal3 = Number(cp3 && cp3.currentBalance !== undefined ? cp3.currentBalance : 1626.69);
-    const eq3 = Number(cp3 && cp3.currentEquity !== undefined ? cp3.currentEquity : 1757.39);
-    const initDep3 = Number(cp3 && cp3.initialDeposit) || 1100.0;
-    const wd3Usd = Number(cp3 && cp3.totalWithdrawnUsd !== undefined ? cp3.totalWithdrawnUsd : (cp3 && cp3.totalWithdrawn !== undefined ? cp3.totalWithdrawn : 100.0));
+    themeBadge = (cp5 && cp5.badge) || 'MASTER 5 (WAN FAROUK $5K STD)';
+    const growth5 = (cp5 && typeof cp5.growthPct === 'number') ? cp5.growthPct : 0.0;
+    const netProf5 = Number(cp5 && cp5.netProfitUsd !== undefined ? cp5.netProfitUsd : (cp5 && cp5.allTimeProfitUsd !== undefined ? cp5.allTimeProfitUsd : 0.0));
+    const bal5 = Number(cp5 && cp5.currentBalance !== undefined ? cp5.currentBalance : 4517.32);
+    const eq5 = Number(cp5 && cp5.currentEquity !== undefined ? cp5.currentEquity : 4517.32);
+    const initDep5 = Number(cp5 && cp5.initialDeposit) || 5000.0;
+    const wd5Usd = Number(cp5 && cp5.totalWithdrawnUsd !== undefined ? cp5.totalWithdrawnUsd : (cp5 && cp5.totalWithdrawn !== undefined ? cp5.totalWithdrawn : 0.0));
     cp = {
-      id: 3,
-      name: "TIGER",
-      avatar: (cp3 && cp3.avatar) || "img/tiger.png",
-      masterAccount: "5100221534",
-      growthPct: growth3,
-      netProfitDisplay: (netProf3 >= 0 ? '+$' : '-$') + Math.abs(netProf3).toFixed(2) + ' USD',
-      allTimeProfitDisplay: (netProf3 >= 0 ? '+$' : '-$') + Math.abs(netProf3).toFixed(2) + ' USD',
+      id: 5,
+      name: (cp5 && cp5.name) || "WAN FAROUK",
+      avatar: (cp5 && cp5.avatar) || "img/tiger.png",
+      masterAccount: "5100242908",
+      growthPct: growth5,
+      netProfitDisplay: (netProf5 >= 0 ? '+$' : '-$') + Math.abs(netProf5).toFixed(2) + ' USD',
+      allTimeProfitDisplay: (netProf5 >= 0 ? '+$' : '-$') + Math.abs(netProf5).toFixed(2) + ' USD',
       usdProfitSubtitle: '',
-      initialDepositDisplay: '$' + Number(initDep3).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD',
-      currentEquityDisplay: '$' + Number(eq3).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD',
-      currentBalanceDisplay: '$' + Number(bal3).toFixed(2) + ' USD',
-      equitySubtitle: 'Baki Tunai: $' + Number(bal3).toFixed(2) + ' USD',
-      totalWithdrawn: wd3Usd,
-      totalWithdrawnDisplay: '$+' + wd3Usd.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD ✓',
-      lastSync: (cp3 && cp3.lastSync) || 'Live',
+      initialDepositDisplay: '$' + Number(initDep5).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD',
+      currentEquityDisplay: '$' + Number(eq5).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD',
+      currentBalanceDisplay: '$' + Number(bal5).toFixed(2) + ' USD',
+      equitySubtitle: 'Baki Tunai: $' + Number(bal5).toFixed(2) + ' USD',
+      totalWithdrawn: wd5Usd,
+      totalWithdrawnDisplay: '$+' + wd5Usd.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD ✓',
+      lastSync: (cp5 && cp5.lastSync) || 'Live',
       isUsd: true,
-      winRate: (cp3 && cp3.winRate !== undefined) ? cp3.winRate : 59.1
-    };
-  } else if (isV2) {
-    themeColor = '#ff6e40';
-    themeBorder = 'rgba(255, 61, 0, 0.5)';
-    themeShadow = 'rgba(255, 61, 0, 0.2)';
-    themeBadge = 'MASTER 2 (MANTIS CENT+)';
-    const growth2 = (cp2 && typeof cp2.growthPct === 'number') ? cp2.growthPct : 38.98;
-    const netProf2 = Number(cp2 && cp2.netProfitUsc !== undefined ? cp2.netProfitUsc : (cp2 && cp2.allTimeProfitUsc !== undefined ? cp2.allTimeProfitUsc : 3898.15));
-    const bal2 = Number(cp2 && cp2.currentBalance !== undefined ? cp2.currentBalance : 13173.18);
-    const eq2 = Number(cp2 && cp2.currentEquity !== undefined ? cp2.currentEquity : 13898.15);
-    const initDep2 = Number(cp2 && cp2.initialDeposit) || 10000.0;
-    const wd2Usc = Number(cp2 && cp2.totalWithdrawn !== undefined ? cp2.totalWithdrawn : 0.0);
-    const wd2Usd = Number(cp2 && cp2.totalWithdrawnUsd !== undefined ? cp2.totalWithdrawnUsd : (wd2Usc / 100));
-    cp = {
-      id: 2,
-      name: "MANTIS",
-      avatar: (cp2 && cp2.avatar) || "img/mantis.png",
-      masterAccount: "5100221533",
-      growthPct: growth2,
-      netProfitDisplay: (netProf2 >= 0 ? '+' : '-') + num(Math.abs(netProf2)) + ' USC',
-      allTimeProfitDisplay: (netProf2 >= 0 ? '+' : '-') + num(Math.abs(netProf2)) + ' USC',
-      usdProfitSubtitle: '(' + (netProf2 >= 0 ? '+$' : '-$') + Number(Math.abs(netProf2 / 100)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD)',
-      initialDepositDisplay: num(initDep2) + ' USC ($' + Number(initDep2 / 100).toFixed(2) + ' USD)',
-      currentEquityDisplay: num(eq2) + ' USC',
-      currentBalanceDisplay: num(bal2) + ' USC',
-      equitySubtitle: 'Baki Tunai: ' + num(bal2) + ' USC ($' + Number(bal2 / 100).toFixed(2) + ' USD)',
-      totalWithdrawn: wd2Usc,
-      totalWithdrawnDisplay: num(wd2Usc) + ' USC ($+' + wd2Usd.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD ✓)',
-      lastSync: (cp2 && cp2.lastSync) || 'Live',
-      isUsd: false,
-      winRate: (cp2 && cp2.winRate !== undefined) ? cp2.winRate : 71.2
+      winRate: (cp5 && cp5.winRate !== undefined) ? cp5.winRate : 53.4
     };
   } else {
     themeColor = '#00e676';
@@ -675,8 +575,8 @@ function getCopytradeCardHTML(vaultId = (window.activeCopytradeVault || 1)) {
     themeBadge = 'MASTER 1 (DRAGON CENT+)';
     const growth1 = (cp1 && typeof cp1.growthPct === 'number') ? cp1.growthPct : 29.79;
     const netProf1 = Number(cp1 && cp1.netProfitUsc !== undefined ? cp1.netProfitUsc : (cp1 && cp1.allTimeProfitUsc !== undefined ? cp1.allTimeProfitUsc : 2979.26));
-    const bal1 = Number(cp1 && cp1.currentBalance !== undefined ? cp1.currentBalance : 12170.34);
-    const eq1 = Number(cp1 && cp1.currentEquity !== undefined ? cp1.currentEquity : 12979.26);
+    const bal1 = Number(cp1 && cp1.currentBalance !== undefined ? cp1.currentBalance : 10000.63);
+    const eq1 = Number(cp1 && cp1.currentEquity !== undefined ? cp1.currentEquity : 10000.63);
     const initDep1 = Number(cp1 && cp1.initialDeposit) || 10000.0;
     const wd1Usc = Number(cp1 && cp1.totalWithdrawn !== undefined ? cp1.totalWithdrawn : 0.0);
     const wd1Usd = Number(cp1 && cp1.totalWithdrawnUsd !== undefined ? cp1.totalWithdrawnUsd : (wd1Usc / 100));
@@ -702,7 +602,7 @@ function getCopytradeCardHTML(vaultId = (window.activeCopytradeVault || 1)) {
   }
 
   const isCalcOpen = Boolean(window.copytradeCalcState && window.copytradeCalcState.isExpanded);
-  const currentDep = window.copytradeCalcState.depositUsd || (isV3 ? 1000 : 100);
+  const currentDep = window.copytradeCalcState.depositUsd || (isV5 ? 5000 : 100);
   const m1Profit = (currentDep * 0.35).toFixed(1);
   const m1Total = (currentDep * 1.35).toFixed(1);
   const m3Total = (currentDep * Math.pow(1.35, 3)).toFixed(1);
@@ -714,19 +614,13 @@ function getCopytradeCardHTML(vaultId = (window.activeCopytradeVault || 1)) {
     <div class="copytrade-showcase-card" style="background: linear-gradient(135deg, rgba(8, 13, 20, 0.95) 0%, rgba(20, 30, 48, 0.92) 100%); border: 1.5px solid ${themeBorder}; border-radius: 14px; padding: 16px; box-shadow: 0 8px 32px ${themeShadow}; position: relative; overflow: hidden;">
       <div style="position:absolute; top:-30px; right:-30px; width:120px; height:120px; background:radial-gradient(circle, ${themeBorder} 0%, transparent 70%); border-radius:50%; pointer-events:none;"></div>
       
-      <!-- Vault Selector Tabs -->
+      <!-- Vault Selector Tabs (Active Accounts: 1 & 5 Only) -->
       <div style="display:flex; gap:5px; margin-bottom:14px; background:rgba(0,0,0,0.5); padding:4px; border-radius:10px; border:1px solid rgba(255,255,255,0.08); overflow-x:auto;">
-        <button type="button" class="btn-vault-tab ${isV1 ? 'active' : ''}" onclick="window.switchCopytradeVault(1)" style="flex:1; min-width:80px; padding:7px 4px; border-radius:7px; border:none; background:${isV1 ? 'rgba(0,230,118,0.22)' : 'transparent'}; border:${isV1 ? '1px solid #00e676' : '1px solid transparent'}; color:${isV1 ? '#00e676' : '#94a3b8'}; font-weight:800; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; transition:all 0.2s;">
-          <span>🐉</span> DRAGON (Cent)
+        <button type="button" class="btn-vault-tab ${isV1 ? 'active' : ''}" onclick="window.switchCopytradeVault(1)" style="flex:1; min-width:110px; padding:7px 6px; border-radius:7px; border:none; background:${isV1 ? 'rgba(0,230,118,0.22)' : 'transparent'}; border:${isV1 ? '1px solid #00e676' : '1px solid transparent'}; color:${isV1 ? '#00e676' : '#94a3b8'}; font-weight:800; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; transition:all 0.2s;">
+          <span>🐉</span> AKAUN 1 · DRAGON (Cent)
         </button>
-        <button type="button" class="btn-vault-tab ${isV2 ? 'active' : ''}" onclick="window.switchCopytradeVault(2)" style="flex:1; min-width:80px; padding:7px 4px; border-radius:7px; border:none; background:${isV2 ? 'rgba(255,61,0,0.25)' : 'transparent'}; border:${isV2 ? '1px solid #ff3d00' : '1px solid transparent'}; color:${isV2 ? '#ff6e40' : '#94a3b8'}; font-weight:800; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; transition:all 0.2s;">
-          <span>🦗</span> MANTIS (Cent)
-        </button>
-        <button type="button" class="btn-vault-tab ${isV3 ? 'active' : ''}" onclick="window.switchCopytradeVault(3)" style="flex:1; min-width:85px; padding:7px 4px; border-radius:7px; border:none; background:${isV3 ? 'rgba(245,196,81,0.25)' : 'transparent'}; border:${isV3 ? '1px solid #f5c451' : '1px solid transparent'}; color:${isV3 ? '#f5c451' : '#94a3b8'}; font-weight:800; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; transition:all 0.2s;">
-          <span>🐯</span> TIGER ($1K USD)
-        </button>
-        <button type="button" class="btn-vault-tab ${isV4 ? 'active' : ''}" onclick="window.switchCopytradeVault(4)" style="flex:1; min-width:85px; padding:7px 4px; border-radius:7px; border:none; background:${isV4 ? 'rgba(56,189,248,0.25)' : 'transparent'}; border:${isV4 ? '1px solid #38bdf8' : '1px solid transparent'}; color:${isV4 ? '#38bdf8' : '#94a3b8'}; font-weight:800; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; transition:all 0.2s;">
-          <span>⚡</span> MEZ EA (Cent)
+        <button type="button" class="btn-vault-tab ${isV5 ? 'active' : ''}" onclick="window.switchCopytradeVault(5)" style="flex:1; min-width:120px; padding:7px 6px; border-radius:7px; border:none; background:${isV5 ? 'rgba(245,196,81,0.25)' : 'transparent'}; border:${isV5 ? '1px solid #f5c451' : '1px solid transparent'}; color:${isV5 ? '#f5c451' : '#94a3b8'}; font-weight:800; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; transition:all 0.2s;">
+          <span>👑</span> AKAUN 5 · WAN FAROUK ($5K)
         </button>
       </div>
 
@@ -873,17 +767,13 @@ window.refreshCopytradeUI = function() {
 
 // ===== FEATURE 1: AUTO-GENERATE STORY CARD (BINANCE / EXNESS PNL POSTER GENERATOR) =====
 window.openCopytradeStoryModal = function(vaultId = (window.activeCopytradeVault || 1)) {
-  const curV = Number(vaultId) || (window.activeCopytradeVault || 1);
+  const curV = Number(vaultId) === 5 ? 5 : 1;
   window.activeCopytradeVault = curV;
-  const isV2 = curV === 2;
-  const isV3 = curV === 3;
-  const isV4 = curV === 4;
-  const isV1 = !isV2 && !isV3 && !isV4;
+  const isV5 = curV === 5;
+  const isV1 = !isV5;
 
   const cp1 = (AppState && AppState.copytrade) || {};
-  const cp2 = (AppState && AppState.copytrade2) || {};
-  const cp3 = (AppState && AppState.copytrade3) || {};
-  const cp4 = (AppState && AppState.copytrade4) || {};
+  const cp5 = (AppState && AppState.copytrade5) || {};
 
   let name = 'DRAGON';
   let account = '5100221532';
@@ -892,7 +782,7 @@ window.openCopytradeStoryModal = function(vaultId = (window.activeCopytradeVault
   let net1 = Number(cp1.netProfitUsc !== undefined ? cp1.netProfitUsc : (cp1.allTimeProfitUsc || 2979.26));
   let grossProfitUsc = '+' + num(net1) + ' USC';
   let grossProfitUsd = '+$' + Number(Math.abs(net1 / 100)).toFixed(2) + ' USD';
-  let statusBadge = Number(cp1.totalWithdrawn) > 0 ? '🛡️ MODAL ASAL SELAMAT DI-WD' : '⚡ AKAUN CENT AKTIF (LIVE MT5)';
+  let statusBadge = Number(cp1.totalWithdrawn) > 0 ? '🛡️ MODAL ASAL SELAMAT DI-WD' : '⚡ AKAUN 1 · DRAGON CENT';
   let themeColor = '#00E676';
   let themeGlow = 'rgba(0, 230, 118, 0.35)';
   let themeBorder = 'rgba(0, 230, 118, 0.5)';
@@ -900,78 +790,34 @@ window.openCopytradeStoryModal = function(vaultId = (window.activeCopytradeVault
   let verifiedBadge = '● MASTER 1 DRAGON · CENT+ USC';
   let growthSubtitle = 'MT5 LIVE REALIZED GROWTH';
   let modalWithdrawn = Number(cp1.totalWithdrawn) > 0 ? ('$' + Number(cp1.totalWithdrawnUsd || 0).toFixed(2) + ' USD ✓') : '$0.00 USD (Live Growth)';
-  let activeEquityStr = num(cp1.currentEquity || 12979.26) + ' USC ($' + Number((cp1.currentEquity || 12979.26) / 100).toFixed(2) + ' USD)';
+  let activeEquityStr = num(cp1.currentEquity || 10000.63) + ' USC ($' + Number((cp1.currentEquity || 10000.63) / 100).toFixed(2) + ' USD)';
   let winrateStr = (cp1.winRate || 69.9) + '% (Live MT5 Verified)';
   let riskBadge = 'Verified Low Drawdown';
   let minJoin = '$50 - $100 USD';
   let vpsStatus = 'Multi MT5 Online';
 
-  if (isV4) {
-    name = (cp4 && cp4.name) || 'MEZ EA';
-    account = '5100227599';
-    avatarSrc = (cp4 && cp4.avatar) || 'img/mez-ea.png';
-    const g4 = Number(cp4.growthPct !== undefined ? cp4.growthPct : 10.11);
-    growth = '+' + g4.toFixed(2) + '%';
-    const net4 = Number(cp4.netProfitUsc !== undefined ? cp4.netProfitUsc : (cp4.allTimeProfitUsc || 1012.64));
-    grossProfitUsc = '+' + num(net4) + ' USC';
-    grossProfitUsd = '+$' + Number(Math.abs(net4 / 100)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD';
-    statusBadge = '⚡ AKAUN CENT BAHARU (LIVE MT5)';
-    themeColor = '#38BDF8';
-    themeGlow = 'rgba(56, 189, 248, 0.4)';
-    themeBorder = 'rgba(56, 189, 248, 0.5)';
-    themeShadow = 'rgba(56, 189, 248, 0.3)';
-    verifiedBadge = '● MASTER 4 MEZ EA · CENT POOL';
-    growthSubtitle = 'CENT USC LIVE PERFORMANCE';
-    modalWithdrawn = '$0.00 USD (Live Growth)';
-    const eq4 = Number(cp4.currentEquity !== undefined ? cp4.currentEquity : 11024.84);
-    activeEquityStr = num(eq4) + ' USC ($' + Number(eq4 / 100).toFixed(2) + ' USD)';
-    winrateStr = (cp4.winRate || 100.0) + '% (High Probability SMC)';
-    riskBadge = 'Fresh Setup (Low Drawdown)';
-    minJoin = '$50 - $100 USD';
-  } else if (isV2) {
-    name = 'MANTIS';
-    account = '5100221533';
-    avatarSrc = 'img/mantis.png';
-    const g2 = Number(cp2.growthPct !== undefined ? cp2.growthPct : 38.98);
-    growth = '+' + g2.toFixed(2) + '%';
-    const net2 = Number(cp2.netProfitUsc !== undefined ? cp2.netProfitUsc : (cp2.allTimeProfitUsc || 3898.15));
-    grossProfitUsc = '+' + num(net2) + ' USC';
-    grossProfitUsd = '+$' + Number(Math.abs(net2 / 100)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD';
-    statusBadge = Number(cp2.totalWithdrawn) > 0 ? '🛡️ MODAL ASAL SELAMAT DI-WD' : '⚡ AKAUN CENT AKTIF (LIVE MT5)';
-    themeColor = '#FF3D00';
-    themeGlow = 'rgba(255, 61, 0, 0.35)';
-    themeBorder = 'rgba(255, 61, 0, 0.5)';
-    themeShadow = 'rgba(255, 61, 0, 0.3)';
-    verifiedBadge = '● MASTER 2 MANTIS · CENT POOL';
-    growthSubtitle = 'MT5 LIVE REALIZED GROWTH';
-    modalWithdrawn = Number(cp2.totalWithdrawn) > 0 ? ('$' + Number(cp2.totalWithdrawnUsd || 0).toFixed(2) + ' USD ✓') : '$0.00 USD (Live Growth)';
-    const eq2 = Number(cp2.currentEquity !== undefined ? cp2.currentEquity : 13898.15);
-    activeEquityStr = num(eq2) + ' USC ($' + Number(eq2 / 100).toFixed(2) + ' USD)';
-    winrateStr = (cp2.winRate || 71.2) + '% (Live MT5 Verified)';
-    riskBadge = 'Verified Low Drawdown';
-    minJoin = '$50 - $100 USD';
-  } else if (isV3) {
-    name = 'TIGER';
-    account = '5100221534';
-    avatarSrc = 'img/tiger.png';
-    const g3 = Number(cp3.growthPct !== undefined ? cp3.growthPct : 68.85);
-    growth = '+' + g3.toFixed(2) + '%';
-    const net3 = Number(cp3.netProfitUsd !== undefined ? cp3.netProfitUsd : (cp3.allTimeProfitUsd || 757.39));
-    grossProfitUsc = '$' + Number(cp3.currentBalance || 1626.69).toFixed(2) + ' USD';
-    grossProfitUsd = '+$' + Number(Math.abs(net3)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD';
-    statusBadge = '🛡️ MODAL ASAL SELAMAT DI-WD $100 USD';
+  if (isV5) {
+    name = (cp5 && cp5.name) || 'WAN FAROUK';
+    account = '5100242908';
+    avatarSrc = (cp5 && cp5.avatar) || 'img/tiger.png';
+    const g5 = Number(cp5.growthPct !== undefined ? cp5.growthPct : 0.0);
+    growth = (g5 >= 0 ? '+' : '') + g5.toFixed(2) + '%';
+    const net5 = Number(cp5.netProfitUsd !== undefined ? cp5.netProfitUsd : (cp5.allTimeProfitUsd || 0.0));
+    grossProfitUsc = '$' + Number(cp5.currentBalance || 4517.32).toFixed(2) + ' USD';
+    grossProfitUsd = (net5 >= 0 ? '+$' : '-$') + Number(Math.abs(net5)).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD';
+    statusBadge = '⚡ AKAUN 5 AKTIF ($5K STANDARD USD)';
     themeColor = '#F5C451';
     themeGlow = 'rgba(245, 196, 81, 0.4)';
     themeBorder = 'rgba(245, 196, 81, 0.5)';
     themeShadow = 'rgba(245, 196, 81, 0.3)';
-    verifiedBadge = '● MASTER 3 TIGER · $1,000 USD POOL';
+    verifiedBadge = '● MASTER 5 WAN FAROUK · $5,000 USD';
     growthSubtitle = 'STANDARD USD LIVE PERFORMANCE';
-    modalWithdrawn = '$100.00 USD (Realised & Withdrawn ✓)';
-    const eq3 = Number(cp3.currentEquity !== undefined ? cp3.currentEquity : 1757.39);
-    activeEquityStr = '$' + Number(eq3).toFixed(2) + ' USD (Live Equity)';
-    winrateStr = (cp3.winRate || 59.1) + '% (Standard USD)';
-    riskBadge = 'Zero Risk (Post WD)';
-    minJoin = '$1,000 USD (VIP)';
+    modalWithdrawn = '$0.00 USD (Live Growth)';
+    const eq5 = Number(cp5.currentEquity !== undefined ? cp5.currentEquity : 4517.32);
+    activeEquityStr = '$' + Number(eq5).toFixed(2) + ' USD (Live Equity)';
+    winrateStr = (cp5.winRate || 53.4) + '% (Standard USD)';
+    riskBadge = 'Protected Risk Model';
+    minJoin = '$1,000 - $5,000 USD';
   }
 
   // Play sound effect on opening

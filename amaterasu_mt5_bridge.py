@@ -175,11 +175,9 @@ class AmaterasuBridge:
         if not init_ok:
             # Check standard known terminal paths if default init fails
             candidates = [
-                r"C:\VersusTrade_Acc2\terminal64.exe",
-                r"C:\VersusTrade_Acc3\terminal64.exe",
-                r"C:\Program Files\Versus Trade MetaTrader 5 Terminal - Acc2\terminal64.exe",
+                r"C:\VersusTrade_Acc5\terminal64.exe",
+                r"C:\VersusTrade_Acc1\terminal64.exe",
                 r"C:\Program Files\Versus Trade MetaTrader 5 Terminal\terminal64.exe",
-                r"C:\Program Files\MetaTrader 5 - Acc2\terminal64.exe",
                 r"C:\Program Files\MetaTrader 5\terminal64.exe",
                 r"C:\Program Files\MetaTrader 5 EXNESS\terminal64.exe",
                 r"C:\Program Files\Pepperstone MetaTrader 5\terminal64.exe"
@@ -307,9 +305,6 @@ class AmaterasuBridge:
         # Semak arahan resume daripada Tengku Khairi (resume_trading.flag)
         flag_candidates = [
             os.path.join(BASE_DIR, "resume_trading.flag"),
-            r"C:\AmaterasuX\resume_trading.flag",
-            r"C:\AmaterasuX_Acc2\resume_trading.flag",
-            r"C:\AmaterasuX_Acc3\resume_trading.flag"
         ]
         for f_path in flag_candidates:
             if os.path.exists(f_path):

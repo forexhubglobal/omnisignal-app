@@ -19,11 +19,12 @@ _mt5_lock = threading.Lock()
 _mt5_initialized = False
 _broker_symbol_cache: Dict[str, str] = {}
 
+RETIRED_MT5_LOGINS = {5100221533, 5100207348, 5100221534, 5100209626, 5100227599}
+RETIRED_FOLDER_TOKENS = ("acc2", "acc3", "acc4", "master2", "master3", "master4")
+
 KNOWN_MT5_PATHS = [
-    r"C:\VersusTrade_Acc1\terminal64.exe",
     r"C:\VersusTrade_Acc5\terminal64.exe",
-    r"C:\VersusTrade_Acc3\terminal64.exe",
-    r"C:\VersusTrade_Acc2\terminal64.exe",
+    r"C:\VersusTrade_Acc1\terminal64.exe",
     r"C:\Program Files\Versus Trade MetaTrader 5 Terminal\terminal64.exe",
     r"C:\Program Files\MetaTrader 5 EXNESS\terminal64.exe",
     r"C:\Program Files\MetaTrader 5\terminal64.exe",
@@ -33,21 +34,20 @@ KNOWN_MT5_PATHS = [
 def _load_all_bridge_configs() -> List[Dict]:
     configs: List[Dict] = []
     search_paths = [
+        r"C:\AmaterasuX_Acc5\bridge_config.json",
         r"C:\AmaterasuX\bridge_config.json",
         r"C:\AmaterasuX_Acc1\bridge_config.json",
-        r"C:\AmaterasuX_Acc5\bridge_config.json",
-        r"C:\AmaterasuX_Acc3\bridge_config.json",
-        r"C:\AmaterasuX_Acc2\bridge_config.json",
         r"C:\Users\US\.gemini\antigravity\scratch\trading-academy-app\bridge_config.json",
     ]
-    search_paths.extend(glob.glob(r"C:\Users\Administrator\Desktop\AMATERASU_VPS_PACKAGE\*\bridge_config.json"))
     for p in search_paths:
         if os.path.exists(p):
             try:
                 with open(p, "r", encoding="utf-8-sig") as f:
                     d = json.load(f)
                     if isinstance(d, dict):
-                        configs.append(d)
+                        lg = int(d.get("mt5_login") or 0)
+                        if lg not in RETIRED_MT5_LOGINS:
+                            configs.append(d)
             except Exception:
                 pass
     return configs
@@ -56,7 +56,7 @@ def _load_all_bridge_configs() -> List[Dict]:
 def _get_running_terminal_paths() -> List[str]:
     """
     Returns exact ExecutablePaths of currently running `terminal64.exe` instances!
-    Avoids touching paused/closed MT5 folders on multi-account VPS setups.
+    Skips retired Accounts 2, 3, and 4 folders.
     """
     if os.name != "nt":
         return []
@@ -75,6 +75,9 @@ def _get_running_terminal_paths() -> List[str]:
         paths: List[str] = []
         for line in out.splitlines():
             clean = line.strip()
+            low = clean.lower()
+            if any(tok in low for tok in RETIRED_FOLDER_TOKENS):
+                continue
             if clean and os.path.exists(clean) and clean not in paths:
                 paths.append(clean)
         return paths
@@ -116,6 +119,8 @@ def init_mt5_on_main_thread() -> bool:
             if mt5.initialize(path=exe_path, timeout=5000):
                 acc = mt5.account_info()
                 if acc is not None and acc.login:
+                    if int(acc.login) in RETIRED_MT5_LOGINS:
+                        continue
                     connected_this = True
                     eq = float(acc.equity or 0.0)
                     if eq > best_equity:

@@ -13,13 +13,7 @@ set "T5_EXE=%T5_DIR%\terminal64.exe"
 
 if not exist "%T5_EXE%" (
   echo [1/4] Mengklon Terminal MT5 ke %T5_DIR%...
-  if exist "C:\VersusTrade_Acc4" (
-    xcopy /E /I /Y "C:\VersusTrade_Acc4" "%T5_DIR%\" >nul
-  ) else if exist "C:\VersusTrade_Acc3" (
-    xcopy /E /I /Y "C:\VersusTrade_Acc3" "%T5_DIR%\" >nul
-  ) else if exist "C:\VersusTrade_Acc2" (
-    xcopy /E /I /Y "C:\VersusTrade_Acc2" "%T5_DIR%\" >nul
-  ) else if exist "C:\Program Files\Versus Trade MetaTrader 5 Terminal" (
+  if exist "C:\Program Files\Versus Trade MetaTrader 5 Terminal" (
     xcopy /E /I /Y "C:\Program Files\Versus Trade MetaTrader 5 Terminal" "%T5_DIR%\" >nul
   ) else if exist "C:\Program Files\MetaTrader 5" (
     xcopy /E /I /Y "C:\Program Files\MetaTrader 5" "%T5_DIR%\" >nul

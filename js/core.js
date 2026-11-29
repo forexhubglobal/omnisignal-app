@@ -344,10 +344,8 @@ const AppState = {
       this.classes = this.db.classes;
       this.contests = this.db.contests;
       this.copytrade = this.db.copytrade || null;
-      this.copytrade2 = this.db.copytrade2 || null;
-      this.copytrade3 = this.db.copytrade3 || null;
-      this.copytrade4 = this.db.copytrade4 || null;
-      this.copytrades = this.db.copytrades || [this.copytrade, this.copytrade2, this.copytrade3, this.copytrade4].filter(Boolean);
+      this.copytrade5 = this.db.copytrade5 || null;
+      this.copytrades = [this.copytrade, this.copytrade5].filter(Boolean);
 
       // Fetch initial live quotes and market brain
       try {
@@ -387,24 +385,18 @@ const AppState = {
         this.classes = d.classes;
         this.contests = d.contests;
         this.copytrade = d.copytrade || null;
-        this.copytrade2 = d.copytrade2 || null;
-        this.copytrade3 = d.copytrade3 || null;
-        this.copytrade4 = d.copytrade4 || null;
-        this.copytrades = d.copytrades || [this.copytrade, this.copytrade2, this.copytrade3, this.copytrade4].filter(Boolean);
+        this.copytrade5 = d.copytrade5 || null;
+        this.copytrades = [this.copytrade, this.copytrade5].filter(Boolean);
         if (typeof route === 'function') route(true);
       });
       s.addEventListener('copytrade_update', e => {
         try {
           const raw = JSON.parse(e.data);
           if (raw.copytrade) this.copytrade = raw.copytrade;
-          if (raw.copytrade2) this.copytrade2 = raw.copytrade2;
-          if (raw.copytrade3) this.copytrade3 = raw.copytrade3;
-          if (raw.copytrade4) this.copytrade4 = raw.copytrade4;
+          if (raw.copytrade5) this.copytrade5 = raw.copytrade5;
           if (raw.masterAccount === '5100221532' || raw.masterAccount === '5100154135') this.copytrade = raw;
-          if (raw.masterAccount === '5100221533' || raw.masterAccount === '5100207348') this.copytrade2 = raw;
-          if (raw.masterAccount === '5100221534' || raw.masterAccount === '5100209626') this.copytrade3 = raw;
-          if (raw.masterAccount === '5100227599') this.copytrade4 = raw;
-          this.copytrades = [this.copytrade, this.copytrade2, this.copytrade3, this.copytrade4].filter(Boolean);
+          if (raw.masterAccount === '5100242908') this.copytrade5 = raw;
+          this.copytrades = [this.copytrade, this.copytrade5].filter(Boolean);
           if (typeof window.refreshCopytradeUI === 'function') {
             window.refreshCopytradeUI();
           }
