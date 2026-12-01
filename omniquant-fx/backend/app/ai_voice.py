@@ -96,6 +96,14 @@ def detect_voice_command_actions(
             toggle_account_fn(5100242908, False)
             action_note = "Dagangan Akaun 5 (#5100242908 Wan Farouk) kini dikunci kepada OFF."
 
+    if any(k in low for k in ("akaun 6", "akaun enam", "account 6", "account six", "5100143596")):
+        if any(w in low for w in ("hidupkan", "buka", "aktifkan", "on kan", "onkan", "turn on", "start")):
+            toggle_account_fn(5100143596, True)
+            action_note = "Dagangan Akaun 6 (#5100143596 USC) kini diaktifkan kepada ON."
+        elif any(w in low for w in ("matikan", "tutup", "hentikan", "off kan", "offkan", "pause", "turn off", "stop", "kunci")):
+            toggle_account_fn(5100143596, False)
+            action_note = "Dagangan Akaun 6 (#5100143596 USC) kini dikunci kepada OFF."
+
     if "auto trade" in low or "autotrade" in low or "auto scalp" in low:
         if any(w in low for w in ("matikan", "tutup", "off", "stop", "henti", "pause")):
             toggle_autotrade_fn(False)

@@ -213,6 +213,10 @@ class AmaterasuBridge:
 
         if login and password and server:
             mt5.login(login=int(login), password=str(password), server=str(server))
+            chk_acc = mt5.account_info()
+            if chk_acc and int(getattr(chk_acc, "login", 0)) != int(login):
+                time.sleep(2.0)
+                mt5.login(login=int(login), password=str(password), server=str(server))
 
         account = mt5.account_info()
         terminal = mt5.terminal_info()
@@ -905,13 +909,17 @@ class AmaterasuBridge:
         tot_vol = sum(p.volume for p in all_pos_raw)
         login_s = str(getattr(self, "login", ""))
         is_acc5 = (login_s == "5100242908")
-        is_acc6 = (login_s == "5100256422")
+        is_acc6 = (login_s == "5100143596")
         is_dragon = (login_s == "5100221532")
-        default_max_lots = 1.00 if is_acc5 else (0.45 if is_acc6 else (2.60 if is_dragon else (1.50 if getattr(self, "is_cent_account", True) else 0.30)))
+        default_max_lots = 1.00 if is_acc5 else (2.50 if is_acc6 else (2.60 if is_dragon else (1.50 if getattr(self, "is_cent_account", True) else 0.30)))
         max_tot_vol = float(self.config.get("max_account_lots", default_max_lots))
-        if is_dragon:
+        if is_acc6 and getattr(self, "is_cent_account", True):
+            ref_bal_guard = max(float(getattr(acc, "balance", 0.0) or 0.0), float(getattr(acc, "equity", 0.0) or 0.0))
+            if ref_bal_guard > 0:
+                max_tot_vol = max(max_tot_vol, round((ref_bal_guard / 10000.0) * 2.00, 2))
+        elif is_dragon:
             max_tot_vol = max(max_tot_vol, 2.60)
-        default_max_pos = 12 if is_acc5 else (13 if is_dragon else (9 if is_acc6 else 8))
+        default_max_pos = 12 if (is_acc5 or is_acc6) else (13 if is_dragon else 8)
         max_total_pos = int(self.config.get("max_account_positions", default_max_pos))
         if is_dragon:
             max_total_pos = max(max_total_pos, 13)
@@ -920,15 +928,13 @@ class AmaterasuBridge:
             print(f"{Colors.RED}🛑 [MAX EXPOSURE GUARD] Jumlah lot akaun ({tot_vol:.2f} >= {max_tot_vol}) atau posisi ({len(all_pos_raw)} >= {max_total_pos}) telah mencapai had maksimum keselamatan akaun (Max {max_total_pos})! Menolak order baharu.{Colors.RESET}")
             return None
 
-        # STRICT SETUP LIMIT PER SYMBOL (Formula Juara Minggu Lepas Akaun 5: Max 10 Gold, tiada over-layering!):
+        # STRICT SETUP LIMIT PER SYMBOL (Formula Juara Minggu Lepas Akaun 5 & Akaun 6: Max 10 Gold, tiada over-layering!):
         # 👑 KEDAULATAN MANUAL TENGKU KHAIRI: Hanya mengira posisi milik Bot AmaterasuX! Posisi manual tidak disentuh.
-        default_gold_max = 10 if is_acc5 else (7 if is_dragon else (3 if is_acc6 else 4))
+        default_gold_max = 10 if (is_acc5 or is_acc6) else (7 if is_dragon else 4)
         cfg_gold_max = int(self.config.get("max_gold_positions", default_gold_max))
         if is_dragon:
             cfg_gold_max = int(self.config.get("max_gold_positions", 7))
-        elif is_acc6:
-            cfg_gold_max = int(self.config.get("max_gold_positions", 3))
-        default_sym_max = 3 if (is_acc6 or is_dragon) else 4
+        default_sym_max = 3 if is_dragon else 4
         max_allowed_layers = cfg_gold_max if clean_raw_sym == "XAUUSD" else int(self.config.get("max_symbol_positions", default_sym_max))
         existing_symbol_orders = [
             p for p in (mt5.positions_get() or [])
@@ -1144,6 +1150,12 @@ class AmaterasuBridge:
                 exec_lot = float(c_lot)
                 break
 
+        # Nisbah Risiko 100% Sebijik Akaun 5 bagi Akaun Cent (0.05 Std lot / $5K USD == 0.10 USC lot / 10,000 USC)
+        if self.config.get("auto_scale_acc5_ratio") and getattr(self, "is_cent_account", False):
+            ref_bal = max(float(getattr(acc, "balance", 0.0) or 0.0), float(getattr(acc, "equity", 0.0) or 0.0))
+            if ref_bal > 0:
+                exec_lot = max(0.05, round((ref_bal / 10000.0) * 0.10, 2))
+
         # Module: News AI Boost (Entry T-10m Golden Window dengan saiz lot dipertingkat)
         is_news_trade = bool(signal.get("isNews") or signal.get("is_news") or "NEWS AI" in str(signal.get("notes", "")))
         if is_news_trade:
@@ -1180,6 +1192,13 @@ class AmaterasuBridge:
 
         # Nama EA pada ruangan komen order MT5 (CoachAzwanDollarMaker - had MT5 31 aksara):
         comment = str(self.config.get("order_comment", "CoachAzwanDollarMaker"))[:31]
+
+        vol_min = float(getattr(sym_info, "volume_min", 0.01) or 0.01)
+        vol_max = float(getattr(sym_info, "volume_max", 100.0) or 100.0)
+        vol_step = float(getattr(sym_info, "volume_step", 0.01) or 0.01)
+        exec_lot = min(max(exec_lot, vol_min), vol_max)
+        if vol_step > 0:
+            exec_lot = round(round(exec_lot / vol_step) * vol_step, 2)
 
         request = {
             "action": mt5.TRADE_ACTION_DEAL,
@@ -1430,14 +1449,6 @@ class AmaterasuBridge:
             tp_plan = (1, 1, 1, 2, 2, 3, 3)
             print(f"{Colors.CYAN}🐉 [AKAUN 1 · ENJIN AKAUN 5] Membuka 7 Posisi (0.20 lot x 7) #{clean_sym} {sig.get('type')}...{Colors.RESET}")
             for tp_lvl in tp_plan:
-                ord_l = self.execute_order(sig, tp_target=tp_lvl)
-                if ord_l:
-                    order_records.append(ord_l)
-                time.sleep(0.18)
-        elif login_cur == "5100256422":
-            # Arahan Bos Akaun 6 (#5100256422): 0.03 lot x 3 Posisi setiap pair (TP1, TP2, TP3) mengikut enjin Akaun 5!
-            print(f"{Colors.CYAN}🎯 [AKAUN 6 · ENJIN AKAUN 5] Membuka 3 Posisi (0.03 lot x 3) #{clean_sym} {sig.get('type')}...{Colors.RESET}")
-            for tp_lvl in (1, 2, 3):
                 ord_l = self.execute_order(sig, tp_target=tp_lvl)
                 if ord_l:
                     order_records.append(ord_l)

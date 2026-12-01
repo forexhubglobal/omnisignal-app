@@ -33,10 +33,18 @@ foreach ($srvSrc in @(
 }
 
 $iniPath = Join-Path $cfgDir "startup.ini"
+$needRelogin = $true
+if (Test-Path $iniPath) {
+    $oldIni = [System.IO.File]::ReadAllText($iniPath)
+    if ($oldIni -match "Login=5100143596") {
+        $needRelogin = $false
+    }
+}
+
 $iniLines = @(
     "[Common]",
-    "Login=5100256422",
-    "Password=f95d2x!E",
+    "Login=5100143596",
+    "Password=!Kf0dd4w",
     "Server=VersusTrade-Live1",
     "KeepPrivate=1",
     "NewsEnable=0",
@@ -50,8 +58,15 @@ $iniLines = @(
 [System.IO.File]::WriteAllLines($iniPath, $iniLines)
 
 $runningT6 = Get-Process -Name "terminal64" -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $t6Exe }
+if ($runningT6 -and $needRelogin) {
+    Write-Host "[2/4] Menukar sesi MT5 Akaun 6 lama ke Akaun Baharu (#5100143596 USC)..." -ForegroundColor Yellow
+    $runningT6 | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    $runningT6 = $null
+}
+
 if ((-not $runningT6) -and (Test-Path $t6Exe)) {
-    Write-Host "[2/4] Melancarkan MT5 Akaun 6 (#5100256422) dengan Algo Trading AKTIF..." -ForegroundColor Green
+    Write-Host "[2/4] Melancarkan MT5 Akaun 6 (#5100143596 USC) dengan Algo Trading AKTIF..." -ForegroundColor Green
     Start-Process -FilePath $t6Exe -ArgumentList "/portable /config:`"$iniPath`"" -WorkingDirectory $t6 -WindowStyle Minimized
     Start-Sleep -Seconds 6
 }
@@ -65,27 +80,26 @@ if (Test-Path $srcBridge) {
 
 $bCfg = [ordered]@{
     server_url                   = "https://amaterasux.com"
-    lot_size                     = 0.03
+    lot_size                     = 0.20
+    auto_scale_acc5_ratio        = $true
     execution_mode               = "SPLIT_TP"
-    omni_scalp_positions_per_pair = 3
     auto_breakeven               = $true
     gold_min_be_pips             = 35.0
-    max_concurrent_pairs         = 3
-    max_gold_positions           = 3
-    max_symbol_positions         = 3
-    max_account_positions        = 9
-    max_account_lots             = 0.45
-    ny_gold_multiplier_active    = $false
+    max_concurrent_pairs         = 4
+    max_gold_positions           = 10
+    max_symbol_positions         = 4
+    max_account_positions        = 12
+    max_account_lots             = 2.50
+    ny_gold_multiplier_active    = $true
     daily_profit_target_pct      = 25.0
-    daily_profit_target_usd      = 1000.0
     max_slippage_pips            = 10
     magic_number                 = 888996
-    mt5_login                    = 5100256422
-    mt5_password                 = 'f95d2x!E'
+    mt5_login                    = 5100143596
+    mt5_password                 = '!Kf0dd4w'
     mt5_server                   = "VersusTrade-Live1"
     mt5_terminal_path            = $t6Exe
     allowed_pairs                = @("XAUUSD", "USDCHF", "EURUSD")
-    custom_lot_map               = @{ XAUUSD = 0.03; USDCHF = 0.03; EURUSD = 0.03 }
+    custom_lot_map               = @{ XAUUSD = 0.20; USDCHF = 0.20; EURUSD = 0.20 }
     dynamic_floating_atr         = $true
     omniquant_gatekeeper_enabled = $false
     omni_auto_scalp_enabled      = $false
@@ -93,4 +107,4 @@ $bCfg = [ordered]@{
     omniquant_news_shield        = $false
 }
 [System.IO.File]::WriteAllText((Join-Path $b6 "bridge_config.json"), ($bCfg | ConvertTo-Json -Depth 10))
-Write-Host "[OK] Akaun 6 (#5100256422 · Standard · 0.03 lot x 3 pos/pair · TRADE: ON) siap sepenuhnya!" -ForegroundColor Green
+Write-Host "[OK] Akaun 6 (#5100143596 · Cent USC · Strategi 100% Sebijik Akaun 5 · TRADE: ON) siap sepenuhnya!" -ForegroundColor Green

@@ -19,7 +19,7 @@ _mt5_lock = threading.Lock()
 _mt5_initialized = False
 _broker_symbol_cache: Dict[str, str] = {}
 
-RETIRED_MT5_LOGINS = {5100221533, 5100207348, 5100221534, 5100209626, 5100227599}
+RETIRED_MT5_LOGINS = {5100221533, 5100207348, 5100221534, 5100209626, 5100227599, 5100256422}
 RETIRED_FOLDER_TOKENS = ("acc2", "acc3", "acc4", "master2", "master3", "master4")
 
 KNOWN_MT5_PATHS = [
