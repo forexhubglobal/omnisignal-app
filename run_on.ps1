@@ -65,10 +65,10 @@ if (Test-Path $t5Exe) {
     }
 }
 
-# 5. Sync Account 5 Winning Engine across ALL 3 Accounts & force ALL TRADE: ON
-Write-Host "[4/6] Menyelaraskan Enjin Juara Akaun 5 ke Akaun 1, 5 & 6 (SEMUA TRADE: ON)..." -ForegroundColor Green
+# 5. Sync Account 5 Last-Week Winning Engine (Pure Amaterasu X SNR/SMC) -> Acc 1 OFF (Manual), Acc 5 & 6 ON!
+Write-Host "[4/6] Menyelaraskan Enjin Juara Minggu Lepas Akaun 5 (Akaun 5 & 6 ON, Akaun 1 OFF Manual)..." -ForegroundColor Green
 $ctrlPath = Join-Path $RepoDir "omniquant-fx\backend\account_controls.json"
-[System.IO.File]::WriteAllText($ctrlPath, '{"5100221532": true, "5100242908": true, "5100256422": true}')
+[System.IO.File]::WriteAllText($ctrlPath, '{"5100221532": false, "5100242908": true, "5100256422": true}')
 
 $srcBridge = Join-Path $RepoDir "amaterasu_mt5_bridge.py"
 if (Test-Path $srcBridge) {
@@ -86,7 +86,8 @@ if (Test-Path $srcBridge) {
                     $c | Add-Member -NotePropertyName gold_min_be_pips -NotePropertyValue 35.0 -Force
                     $c | Add-Member -NotePropertyName dynamic_floating_atr -NotePropertyValue $true -Force
                     $c | Add-Member -NotePropertyName allowed_pairs -NotePropertyValue @("XAUUSD", "USDCHF", "EURUSD") -Force
-                    $c | Add-Member -NotePropertyName omniquant_gatekeeper_enabled -NotePropertyValue $true -Force
+                    $c | Add-Member -NotePropertyName omniquant_gatekeeper_enabled -NotePropertyValue $false -Force
+                    $c | Add-Member -NotePropertyName omni_auto_scalp_enabled -NotePropertyValue $false -Force
                     $c | Add-Member -NotePropertyName omniquant_url -NotePropertyValue "http://127.0.0.1:8005" -Force
                     $c | Add-Member -NotePropertyName omniquant_news_shield -NotePropertyValue $false -Force
 
@@ -102,9 +103,11 @@ if (Test-Path $srcBridge) {
                         $c | Add-Member -NotePropertyName daily_profit_target_pct -NotePropertyValue 25.0 -Force
                         $c | Add-Member -NotePropertyName daily_profit_target_usc -NotePropertyValue 2500.0 -Force
                     } elseif ($lgStr -match "5100242908") {
-                        $c | Add-Member -NotePropertyName max_gold_positions -NotePropertyValue 16 -Force
-                        $c | Add-Member -NotePropertyName max_account_positions -NotePropertyValue 24 -Force
-                        $c | Add-Member -NotePropertyName max_account_lots -NotePropertyValue 1.50 -Force
+                        $c | Add-Member -NotePropertyName lot_size -NotePropertyValue 0.05 -Force
+                        $c | Add-Member -NotePropertyName custom_lot_map -NotePropertyValue @{ XAUUSD = 0.05; USDCHF = 0.05; EURUSD = 0.05 } -Force
+                        $c | Add-Member -NotePropertyName max_gold_positions -NotePropertyValue 10 -Force
+                        $c | Add-Member -NotePropertyName max_account_positions -NotePropertyValue 12 -Force
+                        $c | Add-Member -NotePropertyName max_account_lots -NotePropertyValue 1.00 -Force
                         $c | Add-Member -NotePropertyName daily_profit_target_pct -NotePropertyValue 25.0 -Force
                         $c | Add-Member -NotePropertyName daily_profit_target_usd -NotePropertyValue 1250.0 -Force
                     } elseif ($lgStr -match "5100256422") {
@@ -152,4 +155,4 @@ if ($PyWin) {
 }
 
 Write-Host ""
-Write-Host "[SIAP 100%] SEMUA 3 AKAUN (1, 5 & 6) KINI AKTIF ON MENGIKUT ENJIN AKAUN 5!" -ForegroundColor Green
+Write-Host "[SIAP 100%] ENJIN JUARA MINGGU LEPAS AKTIF! (AKAUN 5 & 6: AUTO ON | AKAUN 1: MANUAL OFF)" -ForegroundColor Green

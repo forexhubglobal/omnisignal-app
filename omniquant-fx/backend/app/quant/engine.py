@@ -339,14 +339,14 @@ def analyze_pair(
             and closes[i] < opens[i]
             and 36.0 <= rsi14[i] <= 62.0
         )
-        bull_sweep = lw_rat >= 0.42 and closes[i] >= opens[i] and vol_zscore[i] >= 0.25
-        bear_sweep = uw_rat >= 0.42 and closes[i] <= opens[i] and vol_zscore[i] >= 0.25
+        bull_sweep = lw_rat >= 0.42 and closes[i] >= opens[i] and vol_zscore[i] >= 0.25 and composite_score[i] >= -3.0
+        bear_sweep = uw_rat >= 0.42 and closes[i] <= opens[i] and vol_zscore[i] >= 0.25 and composite_score[i] <= 3.0
 
         if in_active_hours and (i - last_marker_idx) >= 6:
-            if (pos > 0 and pos != prev_pos) or bull_pullback or bull_sweep:
+            if ((pos > 0 and pos != prev_pos) or bull_pullback or bull_sweep) and composite_score[i] >= -3.0:
                 signal_markers[i] = "BUY"
                 last_marker_idx = i
-            elif (pos < 0 and pos != prev_pos) or bear_pullback or bear_sweep:
+            elif ((pos < 0 and pos != prev_pos) or bear_pullback or bear_sweep) and composite_score[i] <= 3.0:
                 signal_markers[i] = "SELL"
                 last_marker_idx = i
 

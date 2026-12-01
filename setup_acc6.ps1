@@ -87,7 +87,8 @@ $bCfg = [ordered]@{
     allowed_pairs                = @("XAUUSD", "USDCHF", "EURUSD")
     custom_lot_map               = @{ XAUUSD = 0.03; USDCHF = 0.03; EURUSD = 0.03 }
     dynamic_floating_atr         = $true
-    omniquant_gatekeeper_enabled = $true
+    omniquant_gatekeeper_enabled = $false
+    omni_auto_scalp_enabled      = $false
     omniquant_url                = "http://127.0.0.1:8005"
     omniquant_news_shield        = $false
 }

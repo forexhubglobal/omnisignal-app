@@ -53,7 +53,7 @@ SYNCED_MT5_ACCOUNTS: Dict[int, Dict] = {}
 # Persistent Per-Account Trading Switch (Boss Mandate: ALL 3 ACCOUNTS ON following Account 5 Engine!)
 ACCOUNT_CONTROLS_FILE = Path(__file__).resolve().parent.parent / "account_controls.json"
 DEFAULT_ACCOUNT_TRADING_ENABLED: Dict[str, bool] = {
-    "5100221532": True,   # AKAUN 1 -> ON (ACTIVE - 0.20 LOT x 7 XAUUSD)
+    "5100221532": False,  # AKAUN 1 -> OFF (MANUAL TRADE - AUTO TRADE DIMATIKAN)
     "5100242908": True,   # AKAUN 5 -> ON (ACTIVE - MASTER TEMPLATE)
     "5100256422": True,   # AKAUN 6 -> ON (ACTIVE - 0.03 LOT x 3 POS/PAIR)
 }

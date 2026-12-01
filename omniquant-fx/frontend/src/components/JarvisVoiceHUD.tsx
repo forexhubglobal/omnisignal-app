@@ -72,6 +72,13 @@ export default function JarvisVoiceHUD({
     async (audioB64: string | null | undefined, fallbackText: string, afterSpeak?: () => void) => {
       stopAudio();
 
+      // SUARA JARVIS DIMATIKAN: tiada audio MP3 / speechSynthesis dimainkan.
+      const VOICE_DISABLED = true;
+      if (VOICE_DISABLED) {
+        afterSpeak?.();
+        return;
+      }
+
       if (audioB64) {
         try {
           const audio = new Audio(`data:audio/mp3;base64,${audioB64}`);

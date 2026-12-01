@@ -42,6 +42,8 @@ def _clean_text_for_speech(text: str) -> str:
 
 async def synthesize_jarvis_mp3_b64(text: str, voice: Optional[str] = None) -> Optional[str]:
     """Generates natural Malaysian Malay Male Corporate Neural Voice MP3 (base64)."""
+    # SUARA JARVIS DIMATIKAN atas permintaan Bos - tiada audio dijana.
+    return None
     if not EDGE_TTS_AVAILABLE or edge_tts is None or not text.strip():
         return None
     settings = get_settings()

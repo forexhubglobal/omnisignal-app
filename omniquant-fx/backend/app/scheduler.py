@@ -22,7 +22,7 @@ CRON_TELEMETRY: Dict[str, object] = {
 }
 
 AUTO_DISPATCH_STATE: Dict[str, object] = {
-    "enabled": True,
+    "enabled": False,
     "min_confidence": 75.0,
     "cooldown_seconds": 480.0,         # 8 minutes per symbol after confirmed MT5 execution
     "unexecuted_retry_seconds": 60.0,  # Re-emit after 60s if no bridge executed yet
@@ -146,15 +146,24 @@ def sync_all_pairs_and_signals(timeframe: str = "M5") -> Dict[str, object]:
                 data_source=source,
             )
 
-            # Upsert latest 4 candles
+            # Upsert latest 4 candles safely (deduplicate timestamps to prevent SQLite UNIQUE IntegrityError)
+            dedup_candles: Dict[datetime, Dict] = {}
             for c in candles[-4:]:
-                ts = datetime.fromisoformat(c["timestamp"])
+                raw_dt = datetime.fromisoformat(c["timestamp"])
+                norm_ts = (
+                    raw_dt.astimezone(timezone.utc).replace(tzinfo=None)
+                    if raw_dt.tzinfo is not None
+                    else raw_dt
+                )
+                dedup_candles[norm_ts] = c
+
+            for norm_ts, c in dedup_candles.items():
                 existing = (
                     db.query(OHLCVCandle)
                     .filter(
                         OHLCVCandle.symbol == symbol,
                         OHLCVCandle.timeframe == timeframe,
-                        OHLCVCandle.timestamp == ts,
+                        OHLCVCandle.timestamp == norm_ts,
                     )
                     .first()
                 )
@@ -169,7 +178,7 @@ def sync_all_pairs_and_signals(timeframe: str = "M5") -> Dict[str, object]:
                         OHLCVCandle(
                             symbol=symbol,
                             timeframe=timeframe,
-                            timestamp=ts,
+                            timestamp=norm_ts,
                             open=c["open"],
                             high=c["high"],
                             low=c["low"],
@@ -178,10 +187,16 @@ def sync_all_pairs_and_signals(timeframe: str = "M5") -> Dict[str, object]:
                             source=c["source"],
                         )
                     )
+            try:
+                db.flush()
+            except Exception:
+                db.rollback()
 
             sig = analysis["signal"]
             ind = analysis["indicators_latest"]
             pm = analysis["pattern_matching"]
+            recent_24h = analysis.get("signals_24h") or []
+            latest_marker_dir = recent_24h[-1]["type"] if recent_24h else sig["direction"]
 
             # Persist signal record periodically (every 3rd scan or when BUY/SELL >= 70%)
             if int(CRON_TELEMETRY["sync_count"]) % 3 == 0 or (
@@ -191,7 +206,7 @@ def sync_all_pairs_and_signals(timeframe: str = "M5") -> Dict[str, object]:
                     QuantSignalRecord(
                         symbol=symbol,
                         timeframe=timeframe,
-                        timestamp=now_utc,
+                        timestamp=now_utc.replace(tzinfo=None),
                         direction=sig["direction"],
                         confidence=sig["confidence"],
                         entry_price=sig["entry"],
@@ -207,12 +222,17 @@ def sync_all_pairs_and_signals(timeframe: str = "M5") -> Dict[str, object]:
                     )
                 )
 
-            # AUTO-DISPATCH ENGINE: Push >=75% Confidence Whitelist Signals to Account 1 & Account 5!
+            # AUTO-DISPATCH ENGINE: Disabled by default; never fires on simulator candles or opposing chart markers!
+            is_simulated_feed = "SIMULATOR" in str(source).upper() or any(
+                "simulator" in str(c.get("source", "")).lower() for c in candles[-2:]
+            )
             min_conf = float(AUTO_DISPATCH_STATE.get("min_confidence", 75.0))
             if (
-                bool(AUTO_DISPATCH_STATE.get("enabled", True))
+                bool(AUTO_DISPATCH_STATE.get("enabled", False))
+                and (not is_simulated_feed)
                 and symbol in WHITELIST_AUTO_PAIRS
                 and sig["direction"] in ("BUY", "SELL")
+                and sig["direction"] == latest_marker_dir
                 and float(sig["confidence"]) >= min_conf
                 and not sig["news_blocked"]
             ):
@@ -284,10 +304,12 @@ def sync_all_pairs_and_signals(timeframe: str = "M5") -> Dict[str, object]:
                 "news_blocked": sig["news_blocked"],
             }
 
-        db.commit()
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
     except Exception:
         db.rollback()
-        raise
     finally:
         db.close()
 

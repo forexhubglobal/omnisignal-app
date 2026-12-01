@@ -76,7 +76,8 @@ DEFAULT_CONFIG = {
         "BTCUSD": "BTCUSD"
     },
     "enable_smc_sweep_reentry": True,
-    "omniquant_gatekeeper_enabled": True,
+    "omniquant_gatekeeper_enabled": False,
+    "omni_auto_scalp_enabled": False,
     "omniquant_url": "http://127.0.0.1:8005",
     "omniquant_news_shield": False
 }
@@ -814,16 +815,16 @@ class AmaterasuBridge:
             print(f"{Colors.YELLOW}🛡️ [PAIR DITAPIS] Simbol #{clean_raw_sym} ditolak. Hanya {', '.join(allowed_pairs)} dibenarkan mengikut arahan bos.{Colors.RESET}")
             return None
 
-        # 0.0 ARAHAN MUTLAK BOS: SUIS PER-AKAUN (Semua 3 Akaun Aktif ON mengikut Enjin Akaun 5!)
+        # 0.0 ARAHAN MUTLAK BOS: SUIS PER-AKAUN (Akaun 1 OFF Manual, Akaun 5 & 6 ON mengikut Enjin Juara Minggu Lepas!)
         acc_chk = mt5.account_info()
         cur_login_str = str(acc_chk.login) if acc_chk else str(self.config.get("mt5_login", ""))
-        def_acc_on = True
+        def_acc_on = False if cur_login_str == "5100221532" else True
         if not getattr(self, "account_trading_enabled", def_acc_on):
             self.last_order_reject_reason = f"ACCOUNT_OFF:{cur_login_str}"
             print(f"{Colors.RED}{Colors.BOLD}🛑 [AKAUN OFF - ARAHAN BOS] Akaun #{cur_login_str} sedang OFF! Order #{clean_raw_sym} ditahan sehingga arahan baharu.{Colors.RESET}")
             return None
         local_pause_flag = os.path.join(BASE_DIR, "pause_trading.flag")
-        if (not is_omni_scalp) and os.path.exists(local_pause_flag):
+        if os.path.exists(local_pause_flag):
             self.last_order_reject_reason = "LOCAL_PAUSE_FLAG"
             print(f"{Colors.RED}{Colors.BOLD}🛑 [ARAHAN BOS AKTIF] Order #{clean_raw_sym} DISEKAT 100%! Fail pause_trading.flag aktif bagi folder akaun ini.{Colors.RESET}")
             return None
@@ -833,19 +834,12 @@ class AmaterasuBridge:
             self.last_order_reject_reason = "DAILY_PROFIT_TARGET_REACHED"
             return None
 
-        # 0.2 WAKTU PASARAN: Bagi OMNIQUANT Scalp, hanya sekat jika pasaran Forex benar-benar tutup hujung minggu
-        if is_omni_scalp:
-            now_myt_chk = datetime.now(timezone(timedelta(hours=8)))
-            wk = now_myt_chk.weekday()
-            if (wk == 5 and now_myt_chk.hour >= 6) or wk == 6:
-                self.last_order_reject_reason = "WEEKEND_MARKET_CLOSED"
-                return None
-        else:
-            is_dangerous, danger_reason = self.is_dangerous_market_hour()
-            if is_dangerous:
-                self.last_order_reject_reason = f"DANGER_HOUR:{danger_reason[:36]}"
-                print(f"{Colors.YELLOW}🛑 [WAKTU BAHAYA DIHARAMKAN] Order #{clean_raw_sym} disekat: {danger_reason}{Colors.RESET}")
-                return None
+        # 0.2 ARAHAN TEGAS BOS: HARAMKAN TRADE PADA WAKTU BAHAYA MANIPULASI (Rollover & Judas Swing)
+        is_dangerous, danger_reason = self.is_dangerous_market_hour()
+        if is_dangerous:
+            self.last_order_reject_reason = f"DANGER_HOUR:{danger_reason[:36]}"
+            print(f"{Colors.YELLOW}🛑 [WAKTU BAHAYA DIHARAMKAN] Order #{clean_raw_sym} disekat: {danger_reason}{Colors.RESET}")
+            return None
         
         # Pastikan simbol aktif dalam MarketWatch
         mt5.symbol_select(symbol, True)
@@ -906,37 +900,31 @@ class AmaterasuBridge:
         except Exception:
             pass
 
-        # HARD CEILING: Maximum Total Account Open Lots & Positions (Anti-Overtrading & Anti-Liquidation)
+        # HARD CEILING: Maximum Total Account Open Lots & Positions (Disiplin Asal Minggu Lepas Akaun 5: Max 1.00 lot / 12 posisi / 10 Gold)
         all_pos_raw = mt5.positions_get() or []
         tot_vol = sum(p.volume for p in all_pos_raw)
         login_s = str(getattr(self, "login", ""))
         is_acc5 = (login_s == "5100242908")
         is_acc6 = (login_s == "5100256422")
         is_dragon = (login_s == "5100221532")
-        default_max_lots = 1.50 if is_acc5 else (0.45 if is_acc6 else (2.60 if is_dragon else (1.50 if getattr(self, "is_cent_account", True) else 0.30)))
+        default_max_lots = 1.00 if is_acc5 else (0.45 if is_acc6 else (2.60 if is_dragon else (1.50 if getattr(self, "is_cent_account", True) else 0.30)))
         max_tot_vol = float(self.config.get("max_account_lots", default_max_lots))
-        if is_acc5:
-            max_tot_vol = max(max_tot_vol, 1.50)
-        elif is_dragon:
+        if is_dragon:
             max_tot_vol = max(max_tot_vol, 2.60)
-        default_max_pos = 24 if is_acc5 else (13 if is_dragon else (9 if is_acc6 else 8))
+        default_max_pos = 12 if is_acc5 else (13 if is_dragon else (9 if is_acc6 else 8))
         max_total_pos = int(self.config.get("max_account_positions", default_max_pos))
-        if is_acc5:
-            max_total_pos = max(max_total_pos, 24)
-        elif is_dragon:
+        if is_dragon:
             max_total_pos = max(max_total_pos, 13)
         if tot_vol >= max_tot_vol or len(all_pos_raw) >= max_total_pos:
             self.last_order_reject_reason = f"MAX_EXPOSURE:{tot_vol:.2f}lot/{len(all_pos_raw)}pos"
             print(f"{Colors.RED}🛑 [MAX EXPOSURE GUARD] Jumlah lot akaun ({tot_vol:.2f} >= {max_tot_vol}) atau posisi ({len(all_pos_raw)} >= {max_total_pos}) telah mencapai had maksimum keselamatan akaun (Max {max_total_pos})! Menolak order baharu.{Colors.RESET}")
             return None
 
-        # STRICT SETUP LIMIT PER SYMBOL:
+        # STRICT SETUP LIMIT PER SYMBOL (Formula Juara Minggu Lepas Akaun 5: Max 10 Gold, tiada over-layering!):
         # 👑 KEDAULATAN MANUAL TENGKU KHAIRI: Hanya mengira posisi milik Bot AmaterasuX! Posisi manual tidak disentuh.
-        default_gold_max = 16 if is_acc5 else (7 if is_dragon else (3 if is_acc6 else 4))
+        default_gold_max = 10 if is_acc5 else (7 if is_dragon else (3 if is_acc6 else 4))
         cfg_gold_max = int(self.config.get("max_gold_positions", default_gold_max))
-        if is_acc5:
-            cfg_gold_max = max(cfg_gold_max, 16)
-        elif is_dragon:
+        if is_dragon:
             cfg_gold_max = int(self.config.get("max_gold_positions", 7))
         elif is_acc6:
             cfg_gold_max = int(self.config.get("max_gold_positions", 3))
@@ -1128,12 +1116,11 @@ class AmaterasuBridge:
                     tp = round(price - max(tp_dist, min_broker_dist), digits)
                     sl = round(price + max(sl_dist, min_broker_dist), digits)
 
-        # STRICT ANTI-CHASING PUCUK/LANTAI GUARD:
-        # Bagi OMNIQUANT Scalp, SL & TP dikira relatif kepada tick semasa broker (mengelak ralat perbezaan suapan broker)
+        # STRICT ANTI-CHASING PUCUK/LANTAI GUARD (Aktif 100% tanpa pintasan!):
         is_test_signal = bool(signal.get("isTest"))
         allowed_slip_pips = 120.0 if clean_raw_sym == "XAUUSD" else max(float(self.max_slippage_pips), 30.0)
         max_slip_dist = (allowed_slip_pips * 10 * point)
-        if (not is_test_signal) and (not is_omni_scalp):
+        if not is_test_signal:
             if is_buy and price > (signal_entry + max_slip_dist):
                 slip_pips = (price - signal_entry) / (10 * point)
                 self.last_order_reject_reason = f"ANTI_PUCUK:+{slip_pips:.1f}p"
@@ -1364,10 +1351,10 @@ class AmaterasuBridge:
         if not sig_id or sig_id in self.executed_signal_ids:
             return
 
-        # PER-ACCOUNT TRADING SWITCH (Semua 3 Akaun ON mengikut Enjin Akaun 5!)
+        # PER-ACCOUNT TRADING SWITCH (Akaun 1 OFF Manual, Akaun 5 & 6 ON mengikut Enjin Juara Minggu Lepas!)
         acc_chk = mt5.account_info()
         cur_login_str = str(acc_chk.login) if acc_chk else str(self.config.get("mt5_login", ""))
-        def_acc_on = True
+        def_acc_on = False if cur_login_str == "5100221532" else True
         if not getattr(self, "account_trading_enabled", def_acc_on):
             now_t = time.time()
             if (now_t - getattr(self, "last_acc_off_log", 0)) > 60:
@@ -1402,15 +1389,15 @@ class AmaterasuBridge:
 
         is_omni_scalp = str(sig_id).startswith("OMNI-")
 
-        # 0.0 ARAHAN MUTLAK BOS: SUIS PER-AKAUN (Semua 3 Akaun Aktif ON mengikut Enjin Akaun 5!)
+        # 0.0 ARAHAN MUTLAK BOS: SUIS PER-AKAUN (Akaun 1 OFF Manual, Akaun 5 & 6 ON mengikut Enjin Juara Minggu Lepas!)
         acc_chk = mt5.account_info()
         cur_login_str = str(acc_chk.login) if acc_chk else str(self.config.get("mt5_login", ""))
-        def_acc_on = True
+        def_acc_on = False if cur_login_str == "5100221532" else True
         if not getattr(self, "account_trading_enabled", def_acc_on):
             print(f"{Colors.RED}{Colors.BOLD}🛑 [AKAUN OFF - ARAHAN BOS] Akaun #{cur_login_str} sedang OFF! Order #{clean_sym} ditahan sehingga arahan baharu.{Colors.RESET}")
             return None
         local_pause_flag = os.path.join(BASE_DIR, "pause_trading.flag")
-        if (not is_omni_scalp) and os.path.exists(local_pause_flag):
+        if os.path.exists(local_pause_flag):
             now_t = time.time()
             if (now_t - getattr(self, "last_boss_pause_log", 0)) > 60:
                 self.last_boss_pause_log = now_t
@@ -1422,21 +1409,15 @@ class AmaterasuBridge:
             self.report_omniquant_ack(sig_id, "REJECTED", symbol=clean_sym, reason="DAILY_PROFIT_TARGET_REACHED")
             return
 
-        # WAKTU PASARAN: Bagi OMNIQUANT Scalp, hanya sekat jika pasaran Forex benar-benar tutup hujung minggu
-        if is_omni_scalp:
-            now_myt_chk = datetime.now(timezone(timedelta(hours=8)))
-            wk = now_myt_chk.weekday()
-            if (wk == 5 and now_myt_chk.hour >= 6) or wk == 6:
-                self.report_omniquant_ack(sig_id, "REJECTED", symbol=clean_sym, reason="WEEKEND_MARKET_CLOSED")
-                return
-        else:
-            is_dangerous, danger_reason = self.is_dangerous_market_hour()
-            if is_dangerous:
-                now_t = time.time()
-                if (now_t - getattr(self, "last_danger_log_time", 0)) > 60:
-                    self.last_danger_log_time = now_t
-                    print(f"{Colors.YELLOW}🛑 [WAKTU BAHAYA DIHARAMKAN] Signal #{clean_sym} ditolak: {danger_reason}{Colors.RESET}")
-                return
+        # ARAHAN TEGAS BOS: HARAMKAN TRADE PADA WAKTU BAHAYA MANIPULASI (Rollover & Judas Swing)
+        is_dangerous, danger_reason = self.is_dangerous_market_hour()
+        if is_dangerous:
+            self.report_omniquant_ack(sig_id, "REJECTED", symbol=clean_sym, reason=f"DANGER_HOUR:{danger_reason[:36]}")
+            now_t = time.time()
+            if (now_t - getattr(self, "last_danger_log_time", 0)) > 60:
+                self.last_danger_log_time = now_t
+                print(f"{Colors.YELLOW}🛑 [WAKTU BAHAYA DIHARAMKAN] Signal #{clean_sym} ditolak: {danger_reason}{Colors.RESET}")
+            return
 
         # OMNIQUANT FX QUANTITATIVE GATEKEEPER PRE-CHECK
         if not self.verify_omniquant_gatekeeper(sig, clean_sym):
@@ -2083,38 +2064,39 @@ class AmaterasuBridge:
             except Exception:
                 pass
 
-            # SEMAKAN TAMBAHAN SETIAP 4s: AUTO-SIGNAL HIGH-FREQUENCY SCALP DARI OMNIQUANT FX (>=75% CONFIDENCE)
-            try:
-                acc_chk = mt5.account_info()
-                cur_login_str = str(acc_chk.login) if acc_chk else str(self.config.get("mt5_login", ""))
-                def_acc_on = True
-                if getattr(self, "account_trading_enabled", def_acc_on):
-                    omni_url = str(self.config.get("omniquant_url", "http://127.0.0.1:8005")).rstrip("/")
-                    if omni_url:
-                        ro = requests.get(
-                            f"{omni_url}/api/v1/auto-signals",
-                            params={"login": cur_login_str},
-                            timeout=2.5,
-                        )
-                        if ro.status_code == 200:
-                            odata = ro.json()
-                            if odata.get("enabled", True) and not odata.get("accountPaused", False):
-                                now_ep = time.time()
-                                for osig in odata.get("activeSignals", []):
-                                    oid = osig.get("id")
-                                    created_ep = float(osig.get("created_epoch", 0))
-                                    if (
-                                        oid
-                                        and oid not in self.executed_signal_ids
-                                        and osig.get("status") == "ACTIVE"
-                                        and (now_ep - created_ep) < 240.0
-                                    ):
-                                        print(
-                                            f"\n{Colors.CYAN}{Colors.BOLD}🔥 [OMNIQUANT AUTO-SCALP] Signal Kuat Diterima: #{osig.get('symbol')} {osig.get('type')} ({osig.get('confidence')}%)!{Colors.RESET}"
-                                        )
-                                        self.process_new_signal(osig)
-            except Exception:
-                pass
+            # SEMAKAN TAMBAHAN: AUTO-SIGNAL SCALP DARI OMNIQUANT FX (DIMATIKAN SECARA LALAI — Guna 100% Enjin Juara Minggu Lepas Amaterasu X SNR/SMC!)
+            if self.config.get("omni_auto_scalp_enabled", False):
+                try:
+                    acc_chk = mt5.account_info()
+                    cur_login_str = str(acc_chk.login) if acc_chk else str(self.config.get("mt5_login", ""))
+                    def_acc_on = False if cur_login_str == "5100221532" else True
+                    if getattr(self, "account_trading_enabled", def_acc_on):
+                        omni_url = str(self.config.get("omniquant_url", "http://127.0.0.1:8005")).rstrip("/")
+                        if omni_url:
+                            ro = requests.get(
+                                f"{omni_url}/api/v1/auto-signals",
+                                params={"login": cur_login_str},
+                                timeout=2.5,
+                            )
+                            if ro.status_code == 200:
+                                odata = ro.json()
+                                if odata.get("enabled", False) and not odata.get("accountPaused", False):
+                                    now_ep = time.time()
+                                    for osig in odata.get("activeSignals", []):
+                                        oid = osig.get("id")
+                                        created_ep = float(osig.get("created_epoch", 0))
+                                        if (
+                                            oid
+                                            and oid not in self.executed_signal_ids
+                                            and osig.get("status") == "ACTIVE"
+                                            and (now_ep - created_ep) < 240.0
+                                        ):
+                                            print(
+                                                f"\n{Colors.CYAN}{Colors.BOLD}🔥 [OMNIQUANT AUTO-SCALP] Signal Kuat Diterima: #{osig.get('symbol')} {osig.get('type')} ({osig.get('confidence')}%)!{Colors.RESET}"
+                                            )
+                                            self.process_new_signal(osig)
+                except Exception:
+                    pass
 
     def auto_updater_loop(self):
         """Zero-Intervention Autonomous Auto-Updater (OTA Live Sync):
