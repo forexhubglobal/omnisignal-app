@@ -3,22 +3,16 @@
 # Auto-heals EVERY 15 SECONDS:
 #   1. Cloudflare Tunnel (`cloudflared.exe`) -> Prevents Error 1033!
 #   2. Amaterasu X Web Server (`:3000`)      -> amaterasux.com
-#   3. OMNIQUANT FX Unified (`:3005 & :8005`)-> quant.amaterasux.com
+#   3. OMNIQUANT FX Unified (`:3005 & :8005`)-> quant.amaterasux.com (Prevents 502!)
 # =====================================================================
 
-$Host.UI.RawUI.WindowTitle = "OMNIQUANT-24-7-WATCHDOG"
+try { $Host.UI.RawUI.WindowTitle = "OMNIQUANT-24-7-WATCHDOG" } catch {}
 $RootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Split-Path -Parent $RootDir
 $BackendDir = Join-Path $RootDir "backend"
 $VenvPython = Join-Path $BackendDir ".venv\Scripts\python.exe"
 
 $TunnelToken = "eyJhIjoiZDJkMTY3OWU2MGQwZmQzMzVlMTU5ZTQyYTBmMjZkMjAiLCJ0IjoiZTkxZmFiYzYtNzA0NC00ODJkLWJlYzktMDA3MjI1OWMyMzJiIiwicyI6Ik5tTTVPVEZtTkdRdE1XSXhOaTAwT0RjNExXSmpNR0l0T1dJMVptRmlOelEyWVdVNCJ9"
-
-Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  MASTER 24/7 VPS GUARDIAN (CLOUDFLARE + :3000 + :3005)   " -ForegroundColor Cyan
-Write-Host "  Main Domain  : https://amaterasux.com (:3000)           " -ForegroundColor Green
-Write-Host "  Quant Domain : https://quant.amaterasux.com (:3005)     " -ForegroundColor Green
-Write-Host "==========================================================" -ForegroundColor Cyan
 
 function Test-LocalPort($Port) {
     try {
@@ -34,6 +28,36 @@ function Test-LocalPort($Port) {
     } catch {
         return $false
     }
+}
+
+function Find-RealPython($PreferWindowless = $false) {
+    $exeName = if ($PreferWindowless) { "pythonw.exe" } else { "python.exe" }
+    $candidates = @()
+    $cmdP = Get-Command $exeName -ErrorAction SilentlyContinue
+    if ($cmdP -and $cmdP.Source -and ($cmdP.Source -notmatch "WindowsApps")) {
+        $candidates += $cmdP.Source
+    }
+    $candidates += @(
+        "C:\Users\Administrator\AppData\Local\Programs\Python\Python313\$exeName",
+        "C:\Users\Administrator\AppData\Local\Programs\Python\Python312\$exeName",
+        "C:\Users\Administrator\AppData\Local\Programs\Python\Python311\$exeName",
+        "C:\Users\Administrator\AppData\Local\Programs\Python\Python310\$exeName",
+        "C:\Users\US\AppData\Local\Programs\Python\Python312\$exeName",
+        "C:\Users\US\AppData\Local\Programs\Python\Python311\$exeName",
+        "C:\Program Files\Python313\$exeName",
+        "C:\Program Files\Python312\$exeName",
+        "C:\Program Files\Python311\$exeName",
+        "C:\Program Files\Python310\$exeName"
+    )
+    foreach ($c in $candidates) {
+        if ($c -and (Test-Path $c) -and ($c -notmatch "WindowsApps")) {
+            return $c
+        }
+    }
+    $globP = Get-ChildItem -Path "C:\Users\*\AppData\Local\Programs\Python\Python*\$exeName", "C:\Program Files\Python*\$exeName", "C:\Python*\$exeName" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($globP) { return $globP.FullName }
+    if ($PreferWindowless) { return (Find-RealPython $false) }
+    return $null
 }
 
 function Get-CloudflaredExe {
@@ -59,7 +83,7 @@ while ($true) {
             Write-Host "[$ts] [TUNNEL] Menghidupkan semula Cloudflare Tunnel (cloudflared.exe)..." -ForegroundColor Yellow
             Start-Process -FilePath $cfExe `
                 -ArgumentList "tunnel run --token $TunnelToken" `
-                -WindowStyle Minimized
+                -WindowStyle Hidden
             Start-Sleep -Seconds 3
         }
     }
@@ -71,19 +95,23 @@ while ($true) {
         Start-Process -FilePath $nodeBin `
             -ArgumentList "server.js" `
             -WorkingDirectory "C:\AmaterasuX" `
-            -WindowStyle Minimized
+            -WindowStyle Hidden
         Start-Sleep -Seconds 2
     }
 
     # 3. Auto-Heal OMNIQUANT FX Unified Server (:3005 & :8005)
     if (-not (Test-LocalPort 3005)) {
-        Write-Host "[$ts] [WATCHDOG] Menghidupkan Unified OMNIQUANT Server (:3005 & :8005)..." -ForegroundColor Yellow
-        if (Test-Path $VenvPython) {
-            Start-Process -FilePath $VenvPython `
-                -ArgumentList "serve_vps.py" `
-                -WorkingDirectory $BackendDir `
-                -WindowStyle Minimized
-            Start-Sleep -Seconds 4
+        $existingSrv = Get-WmiObject Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match "serve_vps\.py" }
+        if (-not $existingSrv) {
+            $srvPy = if (Test-Path $VenvPython) { $VenvPython } else { Find-RealPython $false }
+            if ($srvPy) {
+                Write-Host "[$ts] [WATCHDOG] Menghidupkan Unified OMNIQUANT Server (:3005 & :8005)..." -ForegroundColor Yellow
+                Start-Process -FilePath $srvPy `
+                    -ArgumentList "`"$(Join-Path $BackendDir 'serve_vps.py')`"" `
+                    -WorkingDirectory $BackendDir `
+                    -WindowStyle Hidden
+                Start-Sleep -Seconds 5
+            }
         }
     }
 
@@ -99,27 +127,7 @@ while ($true) {
         }
     }
 
-    $pyWin = $null
-    $cmdPyw = Get-Command "pythonw.exe" -ErrorAction SilentlyContinue
-    if ($cmdPyw -and $cmdPyw.Source) { $pyWin = $cmdPyw.Source }
-    if (-not $pyWin) {
-        $cmdPy = Get-Command "python.exe" -ErrorAction SilentlyContinue
-        if ($cmdPy -and $cmdPy.Source) {
-            $candPyw = Join-Path (Split-Path -Parent $cmdPy.Source) "pythonw.exe"
-            $pyWin = if (Test-Path $candPyw) { $candPyw } else { $cmdPy.Source }
-        }
-    }
-    if (-not $pyWin) {
-        foreach ($pc in @(
-            "C:\Users\Administrator\AppData\Local\Programs\Python\Python312\pythonw.exe",
-            "C:\Users\Administrator\AppData\Local\Programs\Python\Python311\pythonw.exe",
-            "C:\Users\US\AppData\Local\Programs\Python\Python311\pythonw.exe",
-            "C:\Program Files\Python312\pythonw.exe",
-            "C:\Program Files\Python311\pythonw.exe"
-        )) {
-            if (Test-Path $pc) { $pyWin = $pc; break }
-        }
-    }
+    $pyWin = Find-RealPython $true
     if ($pyWin) {
         $allBridges = Get-WmiObject Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match "amaterasu_mt5_bridge\.py" }
         foreach ($bDir in @("C:\AmaterasuX", "C:\AmaterasuX_Acc5", "C:\AmaterasuX_Acc6")) {

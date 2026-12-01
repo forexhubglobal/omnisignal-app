@@ -105,6 +105,9 @@ def init_mt5_on_main_thread() -> bool:
             _mt5_initialized = False
             return False
 
+        # Prioritize VersusTrade_Acc5 first (always active without first-login prompts)
+        running_paths.sort(key=lambda p: (0 if "acc5" in p.lower() else (1 if "acc1" in p.lower() else 2)))
+
         all_cfgs = _load_all_bridge_configs()
         cfg_by_path: Dict[str, Dict] = {}
         for c in all_cfgs:

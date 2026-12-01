@@ -8,23 +8,27 @@ Write-Host "====================================================================
 
 git -C $RepoDir config core.hooksPath .githooks 2>$null
 
-# 1. Locate Python / Pythonw dynamically on VPS
+# 1. Locate Python / Pythonw dynamically on VPS (ignoring Microsoft Store 0-byte stub)
 $PyWin = $null
 $cmdPyw = Get-Command "pythonw.exe" -ErrorAction SilentlyContinue
-if ($cmdPyw -and $cmdPyw.Source) { $PyWin = $cmdPyw.Source }
+if ($cmdPyw -and $cmdPyw.Source -and ($cmdPyw.Source -notmatch "WindowsApps")) { $PyWin = $cmdPyw.Source }
 if (-not $PyWin) {
     $cmdPy = Get-Command "python.exe" -ErrorAction SilentlyContinue
-    if ($cmdPy -and $cmdPy.Source) {
+    if ($cmdPy -and $cmdPy.Source -and ($cmdPy.Source -notmatch "WindowsApps")) {
         $candPyw = Join-Path (Split-Path -Parent $cmdPy.Source) "pythonw.exe"
         $PyWin = if (Test-Path $candPyw) { $candPyw } else { $cmdPy.Source }
     }
 }
 if (-not $PyWin) {
     foreach ($pc in @(
+        "C:\Users\Administrator\AppData\Local\Programs\Python\Python313\pythonw.exe",
         "C:\Users\Administrator\AppData\Local\Programs\Python\Python312\pythonw.exe",
         "C:\Users\Administrator\AppData\Local\Programs\Python\Python311\pythonw.exe",
+        "C:\Users\Administrator\AppData\Local\Programs\Python\Python310\pythonw.exe",
+        "C:\Program Files\Python313\pythonw.exe",
         "C:\Program Files\Python312\pythonw.exe",
-        "C:\Program Files\Python311\pythonw.exe"
+        "C:\Program Files\Python311\pythonw.exe",
+        "C:\Program Files\Python310\pythonw.exe"
     )) {
         if (Test-Path $pc) { $PyWin = $pc; break }
     }
@@ -147,13 +151,22 @@ foreach ($pf in @(
 Write-Host "[5/6] Menghidupkan pelayan OMNIQUANT FX (:3005 & :8005)..." -ForegroundColor Cyan
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $RepoDir "omniquant-fx\auto_setup_vps.ps1")
 
-# 7. Launch ALL 3 MT5 Bridges cleanly in RAM
+# 7. Launch ALL 3 MT5 Bridges cleanly in RAM (100% detached via WMI so Git hook exit never kills bridges)
 Write-Host "[6/6] Memulakan semula Bridge MT5 untuk Akaun 1, Akaun 5 & Akaun 6..." -ForegroundColor Green
 if ($PyWin) {
     foreach ($bDir in @("C:\AmaterasuX", "C:\AmaterasuX_Acc5", "C:\AmaterasuX_Acc6")) {
         $bScript = Join-Path $bDir "amaterasu_mt5_bridge.py"
         if (Test-Path $bScript) {
-            Start-Process -FilePath $PyWin -ArgumentList "`"$bScript`"" -WorkingDirectory $bDir -WindowStyle Hidden
+            $launchedWmi = $false
+            try {
+                $st = ([WMIClass]"Win32_ProcessStartup").CreateInstance()
+                $st.ShowWindow = 0
+                $rWmi = ([WMIClass]"Win32_Process").Create("`"$PyWin`" `"$bScript`"", $bDir, $st)
+                if ($rWmi -and $rWmi.ReturnValue -eq 0) { $launchedWmi = $true }
+            } catch {}
+            if (-not $launchedWmi) {
+                Start-Process -FilePath $PyWin -ArgumentList "`"$bScript`"" -WorkingDirectory $bDir -WindowStyle Hidden
+            }
             Write-Host ("[AKTIF] Bridge dimulakan: " + $bScript) -ForegroundColor Green
             Start-Sleep -Milliseconds 600
         }
