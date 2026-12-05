@@ -1,7 +1,10 @@
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List
+import time
+from typing import Dict, List, Tuple
 import httpx
 from app.config import get_settings
+
+_FF_CACHE: Tuple[float, List[Dict]] = (0.0, [])
 
 
 def _currency_legs(symbol: str) -> List[str]:
@@ -168,6 +171,57 @@ def fetch_economic_calendar(now_utc: datetime | None = None) -> List[Dict]:
                     )
                 if parsed:
                     return sorted(parsed, key=lambda x: x["timestamp"])
+        except Exception:
+            pass
+
+    # Keyless Live Public Economic Calendar Feed (ForexFactory Official Weekly JSON, cached 15m)
+    global _FF_CACHE
+    now_mono = time.monotonic()
+    raw_ff = _FF_CACHE[1] if (_FF_CACHE[1] and (now_mono - _FF_CACHE[0]) < 900.0) else []
+    if not raw_ff:
+        try:
+            with httpx.Client(timeout=4.5, headers={"User-Agent": "Mozilla/5.0"}) as client:
+                r_ff = client.get("https://nfs.faireconomy.media/ff_calendar_thisweek.json")
+                if r_ff.status_code == 200:
+                    cand_ff = r_ff.json()
+                    if isinstance(cand_ff, list) and cand_ff:
+                        raw_ff = cand_ff
+                        _FF_CACHE = (now_mono, raw_ff)
+        except Exception:
+            pass
+
+    if raw_ff:
+        try:
+            today_utc_str = now.strftime("%Y-%m-%d")
+            ff_events: List[Dict] = []
+            for idx, item in enumerate(raw_ff):
+                ccy = str(item.get("country", "")).upper().strip()
+                if ccy not in ("USD", "EUR", "GBP", "JPY", "CHF"):
+                    continue
+                imp_raw = str(item.get("impact", "")).upper().strip()
+                if imp_raw not in ("HIGH", "MEDIUM"):
+                    continue
+                dt_parsed = datetime.fromisoformat(str(item.get("date", ""))).astimezone(timezone.utc)
+                if dt_parsed.strftime("%Y-%m-%d") != today_utc_str:
+                    continue
+                delta_min = round((dt_parsed - now).total_seconds() / 60.0, 1)
+                ff_events.append(
+                    {
+                        "id": f"ff-{idx}",
+                        "timestamp": dt_parsed.isoformat(),
+                        "utc_hour": round(dt_parsed.hour + dt_parsed.minute / 60.0, 2),
+                        "currency": ccy,
+                        "impact": imp_raw,
+                        "title": str(item.get("title") or "Macro Release"),
+                        "forecast": str(item.get("forecast") or "--"),
+                        "previous": str(item.get("previous") or "--"),
+                        "actual": "--",
+                        "minutes_from_now": delta_min,
+                        "status": "PASSED" if delta_min < -15 else ("ACTIVE_WINDOW" if abs(delta_min) <= 30 else "UPCOMING"),
+                    }
+                )
+            if ff_events:
+                return sorted(ff_events, key=lambda x: x["timestamp"])
         except Exception:
             pass
 

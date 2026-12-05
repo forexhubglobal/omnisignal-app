@@ -1743,44 +1743,107 @@ const server = http.createServer(async (req, res) => {
           db.copytrade5.wonTrades = Number(acc.wonTrades) || 0;
           db.copytrade5.winRate = acc.winRate !== undefined ? Number(acc.winRate) : 100.0;
           db.copytrade5.badge = isCent5 ? "VAULT 5 (WAN FAROUK CENT+)" : "VAULT 5 (WAN FAROUK - $5K STANDARD)";
-          db.copytrade5.status = "LIVE & ACTIVE";
+          db.copytrade5.status = acc.dailyTargetReached ? "TARGET +25% LOCKED (REST UNTIL TOMORROW)" : "LIVE & ACTIVE";
+          db.copytrade5.tradingEnabled = acc.tradingEnabled !== false;
+          db.copytrade5.dailyGain = Number(acc.dailyGain) || 0;
+          db.copytrade5.dailyTarget = Number(acc.dailyTarget) || 0;
+          db.copytrade5.dailyReturnPct = Number(acc.dailyReturnPct) || 0;
+          db.copytrade5.targetReached = !!acc.dailyTargetReached;
           db.copytrade5.lastSync = getMYTTimeWithSeconds();
           db.copytrade5.openPositions = payload.openPositions || [];
+          db.copytrade5.botOpenPositions = Array.isArray(payload.botOpenPositions)
+            ? payload.botOpenPositions
+            : (payload.openPositions || []).filter(p => p.isBot !== false);
         }
 
-        db.copytrades = [db.copytrade, db.copytrade2, db.copytrade3, db.copytrade4, db.copytrade5].filter(Boolean);
+        // 6. MASTER 6 (VAULT 6 #5100143596 - CENT MASTER USC SEBIJIK AKAUN 5)
+        else if (loginStr === '5100143596') {
+          if (!db.copytrade6) db.copytrade6 = { id: 'master-6', name: acc.name || 'MASTER 6 CENT', avatar: 'img/dragon.png', masterAccount: '5100143596', broker: 'Versus Trade Ltd. (Live1)' };
+          const initDep6 = Number(acc.deposits) > 0 ? Number(acc.deposits) : (Number(acc.dayStartBalance) || Number(acc.balance) || 10000.0);
+          const totalWd6 = Number(acc.totalWithdrawn) || 0.0;
+          const bal6 = Number(acc.balance) || 0.0;
+          const eq6 = Number(acc.equity) || 0.0;
+          const flt6 = Number(acc.profit) || 0.0;
+          const netProfit6 = (bal6 + totalWd6) - initDep6;
+          const growthPct6 = initDep6 > 0 ? +((netProfit6 / initDep6) * 100).toFixed(2) : 0;
+          const isCent6 = String(acc.currency || 'USC').includes('USC') || String(acc.currency || 'USC').includes('CENT');
+
+          db.copytrade6.name = acc.name || db.copytrade6.name || 'MASTER 6 CENT';
+          db.copytrade6.masterAccount = '5100143596';
+          db.copytrade6.broker = 'Versus Trade Ltd. (Live1)';
+          db.copytrade6.currency = acc.currency || (isCent6 ? 'USC' : 'USD');
+          db.copytrade6.accountType = isCent6 ? 'Cent Account (USC)' : 'Standard Account (USD)';
+          db.copytrade6.initialDeposit = initDep6;
+          db.copytrade6.totalWithdrawn = totalWd6;
+          db.copytrade6.totalWithdrawnUsd = isCent6 ? +(totalWd6 / 100).toFixed(2) : totalWd6;
+          db.copytrade6.currentBalance = bal6;
+          db.copytrade6.currentEquity = eq6;
+          db.copytrade6.activeEquity = eq6;
+          db.copytrade6.activeEquityUsd = isCent6 ? +(eq6 / 100).toFixed(2) : eq6;
+          db.copytrade6.netProfitUsc = isCent6 ? netProfit6 : +(netProfit6 * 100).toFixed(0);
+          db.copytrade6.netProfitUsd = isCent6 ? +(netProfit6 / 100).toFixed(2) : netProfit6;
+          db.copytrade6.growthPct = growthPct6;
+          db.copytrade6.floatingProfit = flt6;
+          db.copytrade6.realizedProfit = Number(acc.realizedProfit) || 0.0;
+          db.copytrade6.closedTrades = Number(acc.closedTrades) || 0;
+          db.copytrade6.wonTrades = Number(acc.wonTrades) || 0;
+          db.copytrade6.winRate = acc.winRate !== undefined ? Number(acc.winRate) : 100.0;
+          db.copytrade6.badge = "VAULT 6 (MASTER CENT+ USC)";
+          db.copytrade6.status = acc.dailyTargetReached ? "TARGET +25% LOCKED (REST UNTIL TOMORROW)" : "LIVE & ACTIVE";
+          db.copytrade6.tradingEnabled = acc.tradingEnabled !== false;
+          db.copytrade6.dailyGain = Number(acc.dailyGain) || 0;
+          db.copytrade6.dailyTarget = Number(acc.dailyTarget) || 0;
+          db.copytrade6.dailyReturnPct = Number(acc.dailyReturnPct) || 0;
+          db.copytrade6.targetReached = !!acc.dailyTargetReached;
+          db.copytrade6.lastSync = getMYTTimeWithSeconds();
+          db.copytrade6.openPositions = payload.openPositions || [];
+          db.copytrade6.botOpenPositions = Array.isArray(payload.botOpenPositions)
+            ? payload.botOpenPositions
+            : (payload.openPositions || []).filter(p => p.isBot !== false);
+        }
+
+        if (loginStr === '5100221532' && db.copytrade) {
+          db.copytrade.tradingEnabled = acc.tradingEnabled === true;
+          db.copytrade.dailyGain = Number(acc.dailyGain) || 0;
+          db.copytrade.dailyTarget = Number(acc.dailyTarget) || 0;
+          db.copytrade.dailyReturnPct = Number(acc.dailyReturnPct) || 0;
+          db.copytrade.targetReached = !!acc.dailyTargetReached;
+          db.copytrade.botOpenPositions = Array.isArray(payload.botOpenPositions)
+            ? payload.botOpenPositions
+            : (payload.openPositions || []).filter(p => p.isBot === true);
+        }
+
+        db.copytrades = [db.copytrade, db.copytrade5, db.copytrade6].filter(Boolean);
         broadcastEvent('copytrade_update', {
           copytrade: db.copytrade,
-          copytrade2: db.copytrade2,
-          copytrade3: db.copytrade3,
-          copytrade4: db.copytrade4,
           copytrade5: db.copytrade5,
+          copytrade6: db.copytrade6,
           copytrades: db.copytrades
         });
         saveDB(db);
       }
 
       if (payload && Array.isArray(payload.openPositions)) {
-        AiEngine.liveMT5Positions = payload.openPositions;
-        if (db.copytrade && payload.accountInfo && String(payload.accountInfo.login) === '5100221532') {
+        const syncLogin = payload.accountInfo ? String(payload.accountInfo.login || '') : '';
+        const syncTradeOn = payload.accountInfo ? (payload.accountInfo.tradingEnabled !== false && syncLogin !== '5100221532') : true;
+        const incomingBotPos = Array.isArray(payload.botOpenPositions)
+          ? payload.botOpenPositions
+          : payload.openPositions.filter(p => p.isBot !== false);
+        if (syncTradeOn) {
+          AiEngine.liveMT5Positions = incomingBotPos;
+        }
+        if (db.copytrade && syncLogin === '5100221532') {
           db.copytrade.openPositions = payload.openPositions;
         }
 
         // =========================================================================
         // CONTINUOUS CONSOLIDATED MULTI-MASTER AUTO-RECONCILIATION ENGINE
-        // Aggregates positions from ALL Masters (Cent 1, Cent 2, Standard 3, Cent 4, Vault 5)
-        // so no master's active trades are ever lost, purged, or orphaned!
+        // Aggregates ONLY BOT positions from AUTO-ENABLED Masters (Acc 5 & Acc 6; Acc 1 only when tradingEnabled=true)
+        // Manual trades on Account 1 NEVER block or interfere with auto-trade signals!
         // =========================================================================
         const allowedWhitelist = ['XAUUSD', 'USDCHF', 'EURUSD'];
 
-        const allMastersPositions = [
-          ...(Array.isArray(payload.openPositions) ? payload.openPositions : []),
-          ...(Array.isArray(db.copytrade?.openPositions) ? db.copytrade.openPositions : []),
-          ...(Array.isArray(db.copytrade2?.openPositions) ? db.copytrade2.openPositions : []),
-          ...(Array.isArray(db.copytrade3?.openPositions) ? db.copytrade3.openPositions : []),
-          ...(Array.isArray(db.copytrade4?.openPositions) ? db.copytrade4.openPositions : []),
-          ...(Array.isArray(db.copytrade5?.openPositions) ? db.copytrade5.openPositions : [])
-        ];
+        const allMastersPositions = AiEngine.getActiveBotPositions(db, syncTradeOn ? incomingBotPos : []);
 
         // Map MT5 positions by clean symbol (e.g. 'XAUUSD', 'USDCHF', 'EURUSD')
         const mt5BySymbol = {};
@@ -2233,8 +2296,8 @@ const server = http.createServer(async (req, res) => {
     const flagPaths = [
       path.join(__dirname, 'resume_trading.flag'),
       'C:\\AmaterasuX\\resume_trading.flag',
-      'C:\\AmaterasuX_Acc2\\resume_trading.flag',
-      'C:\\AmaterasuX_Acc3\\resume_trading.flag'
+      'C:\\AmaterasuX_Acc5\\resume_trading.flag',
+      'C:\\AmaterasuX_Acc6\\resume_trading.flag'
     ];
     for (const fp of flagPaths) {
       try {
@@ -2242,7 +2305,7 @@ const server = http.createServer(async (req, res) => {
       } catch (e) {}
     }
     const db = getDB();
-    const accounts = [db.copytrade, db.copytrade2, db.copytrade3, db.copytrade4, db.copytrade5].filter(Boolean);
+    const accounts = [db.copytrade, db.copytrade5, db.copytrade6].filter(Boolean);
     for (const acc of accounts) {
       acc.targetReached = false;
       if (acc.status && acc.status.includes('TARGET REACHED')) {
@@ -3693,15 +3756,153 @@ const AiEngine = {
     { symbol: 'EURUSD', name: 'Euro', base: 1.1152, pipVal: 0.0001, pipDec: 4, tp1Pips: 20, tp2Pips: 40, tp3Pips: 65, slPips: 28, bias: 'NEUTRAL' }
   ],
 
-  // High-Impact Economic News Schedule tracked by Amaterasu AI
+  // High-Impact Economic News Schedule tracked by Amaterasu AI (Auto-synced from Live Global Macro Wire + MYT Fallback)
   newsSchedule: [
-    { id: 'ev-1', country: 'gb', currency: 'GBP', name: 'UK Retail Sales & GDP Update', time: '14:00', bias: 'BEARISH' },
-    { id: 'ev-2', country: 'eu', currency: 'EUR', name: 'German Ifo Business Climate & CPI', time: '17:00', bias: 'NEUTRAL' },
-    { id: 'ev-3', country: 'us', currency: 'USD', name: 'US Initial Jobless Claims & Core PCE', time: '20:30', bias: 'BULLISH' },
-    { id: 'ev-4', country: 'ca', currency: 'CAD', name: 'Canada Core CPI & BoC Policy Outlook', time: '21:30', bias: 'BEARISH' },
-    { id: 'ev-5', country: 'us', currency: 'USD', name: 'US Existing Home Sales & Flash PMI', time: '22:00', bias: 'BULLISH' },
-    { id: 'ev-6', country: 'us', currency: 'USD', name: 'US ISM Manufacturing PMI & JOLTS', time: '23:00', bias: 'BULLISH' }
+    { id: 'ev-1', country: 'gb', currency: 'GBP', name: 'UK ONS Macro & BoE Policy Update', time: '15:30', bias: 'NEUTRAL', impact: 'HIGH' },
+    { id: 'ev-2', country: 'eu', currency: 'EUR', name: 'Eurozone CPI & ECB Liquidity Assessment', time: '18:00', bias: 'NEUTRAL', impact: 'HIGH' },
+    { id: 'ev-3', country: 'us', currency: 'USD', name: 'US Core Macroeconomic Release (Claims / CPI / NFP)', time: '20:30', bias: 'NEUTRAL', impact: 'HIGH' },
+    { id: 'ev-4', country: 'ch', currency: 'CHF', name: 'SNB Franc Liquidity & Yield Monitor', time: '21:30', bias: 'NEUTRAL', impact: 'MEDIUM' },
+    { id: 'ev-5', country: 'us', currency: 'USD', name: 'US ISM PMI & Treasury Yield Release', time: '22:00', bias: 'NEUTRAL', impact: 'HIGH' },
+    { id: 'ev-6', country: 'us', currency: 'USD', name: 'US FOMC & NY Institutional Macro Window', time: '23:00', bias: 'NEUTRAL', impact: 'HIGH' }
   ],
+
+  _lastNewsFetchMs: 0,
+
+  getActiveBotPositions(db, extraBotPositions = []) {
+    const out = [...(Array.isArray(extraBotPositions) ? extraBotPositions : [])];
+    const vaults = [db?.copytrade, db?.copytrade5, db?.copytrade6].filter(Boolean);
+    for (const v of vaults) {
+      const isAcc1 = String(v.masterAccount || '') === '5100221532';
+      const tradeOn = isAcc1 ? (v.tradingEnabled === true) : (v.tradingEnabled !== false);
+      if (!tradeOn) continue;
+      const list = Array.isArray(v.botOpenPositions)
+        ? v.botOpenPositions
+        : (Array.isArray(v.openPositions) ? v.openPositions.filter(p => p.isBot !== false && !isAcc1) : []);
+      out.push(...list);
+    }
+    return out;
+  },
+
+  refreshLiveEconomicCalendar(db) {
+    const nowMs = Date.now();
+    if (this._lastNewsFetchMs && (nowMs - this._lastNewsFetchMs) < 1800000) return;
+    this._lastNewsFetchMs = nowMs;
+
+    const https = require('https');
+    const req = https.get('https://nfs.faireconomy.media/ff_calendar_thisweek.json', { timeout: 6000 }, (res) => {
+      if (res.statusCode !== 200) {
+        res.resume();
+        return;
+      }
+      let raw = '';
+      res.on('data', chunk => { if (raw.length < 500000) raw += chunk; });
+      res.on('end', () => {
+        try {
+          const items = JSON.parse(raw);
+          if (!Array.isArray(items) || items.length === 0) return;
+          const todayMyt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
+          const todayReadable = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kuala_Lumpur', month: 'long', day: 'numeric' }).format(new Date());
+          const liveTodaySchedule = [];
+          const liveCalendarCards = [];
+
+          for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            const ccy = String(it.country || '').toUpperCase().trim();
+            const imp = String(it.impact || '').toUpperCase().trim();
+            if (!['USD', 'EUR', 'GBP', 'CHF', 'JPY', 'CAD'].includes(ccy)) continue;
+            if (!['HIGH', 'MEDIUM'].includes(imp)) continue;
+            const dt = new Date(it.date);
+            if (isNaN(dt.getTime())) continue;
+
+            const evDateMyt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(dt);
+            const parts = new Intl.DateTimeFormat('en-GB', {
+              timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', hour12: false
+            }).formatToParts(dt);
+            const hh = parts.find(p => p.type === 'hour')?.value || '20';
+            const mm = parts.find(p => p.type === 'minute')?.value || '30';
+            const timeMyt = `${hh}:${mm}`;
+
+            // Infer fundamental bias if forecast vs previous is numeric, else NEUTRAL (defer to live post-news MT5 impulse)
+            let inferredBias = 'NEUTRAL';
+            const fcNum = parseFloat(String(it.forecast || '').replace(/[^0-9.-]/g, ''));
+            const pvNum = parseFloat(String(it.previous || '').replace(/[^0-9.-]/g, ''));
+            if (!isNaN(fcNum) && !isNaN(pvNum) && fcNum !== pvNum) {
+              const isJobless = /unemployment|jobless|claims/i.test(String(it.title || ''));
+              const stronger = isJobless ? (fcNum < pvNum) : (fcNum > pvNum);
+              inferredBias = stronger ? 'BULLISH' : 'BEARISH';
+            }
+
+            const countryMap = { USD: 'us', EUR: 'eu', GBP: 'gb', CHF: 'ch', JPY: 'jp', CAD: 'ca' };
+            if (evDateMyt === todayMyt && imp === 'HIGH') {
+              liveTodaySchedule.push({
+                id: `ff-${i}`,
+                country: countryMap[ccy] || 'us',
+                currency: ccy,
+                name: String(it.title || 'Macro Release'),
+                time: timeMyt,
+                bias: inferredBias,
+                impact: imp,
+                forecast: String(it.forecast || '--'),
+                previous: String(it.previous || '--')
+              });
+            }
+            if (evDateMyt >= todayMyt && liveCalendarCards.length < 14) {
+              liveCalendarCards.push({
+                id: `cal-${i}`,
+                day: evDateMyt === todayMyt ? 'Today' : evDateMyt,
+                date: evDateMyt === todayMyt ? todayReadable : evDateMyt,
+                time: timeMyt,
+                country: countryMap[ccy] || 'us',
+                currency: ccy,
+                impact: imp.toLowerCase(),
+                name: String(it.title || 'Macro Release'),
+                forecast: String(it.forecast || '--'),
+                previous: String(it.previous || '--')
+              });
+            }
+          }
+
+          const curDb = getDB();
+          if (liveTodaySchedule.length > 0) {
+            this.newsSchedule = liveTodaySchedule;
+            curDb.aiNewsSchedule = liveTodaySchedule;
+          }
+          if (liveCalendarCards.length > 0) {
+            curDb.economicCalendar = liveCalendarCards;
+          }
+          saveDB(curDb);
+          this.log(`📰 [AI NEWS LIVE WIRE] Kalendar ekonomi berimpak tinggi dikemaskini (${liveTodaySchedule.length} acara High-Impact hari ini).`);
+        } catch (e) {}
+      });
+    });
+    req.on('error', () => {});
+    req.on('timeout', () => { try { req.destroy(); } catch (e) {} });
+  },
+
+  isInNewsSpreadDangerWindow(symbol, db) {
+    // T-3m hingga T+1m: Tahan entry baharu selama 5 minit ketika detik letupan berita High-Impact untuk elak spread melebar
+    try {
+      const nowParts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(new Date());
+      const nowH = parseInt(nowParts.find(p => p.type === 'hour').value, 10);
+      const nowM = parseInt(nowParts.find(p => p.type === 'minute').value, 10);
+      const nowTotalMin = nowH * 60 + nowM;
+      const schedule = (db && db.aiNewsSchedule) ? db.aiNewsSchedule : this.newsSchedule;
+
+      for (const ev of schedule) {
+        const ccy = String(ev.currency || 'USD').toUpperCase();
+        const affectsPair = (ccy === 'USD') || symbol.toUpperCase().includes(ccy);
+        if (!affectsPair) continue;
+        const [evH, evM] = String(ev.time || '00:00').split(':').map(Number);
+        const diff = (evH * 60 + evM) - nowTotalMin; // +3 = 3m before release, -1 = 1m after release
+        if (diff <= 3 && diff >= -1) {
+          return `${ev.name} (${ccy} @ ${ev.time} MYT)`;
+        }
+      }
+    } catch (e) {}
+    return null;
+  },
 
   // AI News Synergy: Checks if a high-impact news event is actively projecting directional bias
   getActiveNewsBias(symbol, db) {
@@ -3714,7 +3915,7 @@ const AiEngine = {
       return this.mapCurrencyBiasToSymbol('USD', 'SELL', symbol, 'Manual AI Override (USD SELL)');
     }
 
-    // AUTO MODE: Check current Malaysia Time (MYT) against news schedule
+    // AUTO MODE: Check current Malaysia Time (MYT) against live news schedule + real-time post-news MT5 impulse!
     try {
       const nowParts = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Kuala_Lumpur',
@@ -3726,15 +3927,44 @@ const AiEngine = {
 
       const schedule = db.aiNewsSchedule || this.newsSchedule;
       for (const ev of schedule) {
-        const [evH, evM] = ev.time.split(':').map(Number);
+        const [evH, evM] = String(ev.time || '00:00').split(':').map(Number);
         const evTotalMin = evH * 60 + evM;
         const diff = evTotalMin - nowTotalMin;
-        // ZERO-FLOATING POST-NEWS RETEST SNIPER WINDOW:
-        // DILARANG masuk pada detik letupan liar (T-1m hingga T+1m / diff: 1, 0, -1) kerana spread kembang & jarum racun.
-        // Fasa Sniper Emas: T+2m hingga T+30m (diff <= -2 && diff >= -30) di mana spread sudah normal & harga membuat PULLBACK RETEST ke Order Block!
+        // POST-NEWS RETEST SNIPER WINDOW (T+2m hingga T+30m):
+        // Sahkan arah menggunakan momentum sebenar MT5 selepas berita keluar (tidak lagi paksa bias statik melawan pasaran!)
         if (diff <= -2 && diff >= -30) {
-          const biasDirection = (ev.bias || '').toUpperCase().includes('BULL') ? 'BUY' : 'SELL';
-          return this.mapCurrencyBiasToSymbol(ev.currency || 'USD', biasDirection, symbol, `${ev.name} [Post-News Retest Sniper]`, diff);
+          const ccy = String(ev.currency || 'USD').toUpperCase();
+          const affectsPair = (ccy === 'USD') || symbol.toUpperCase().includes(ccy);
+          if (!affectsPair) continue;
+
+          const vFlow = (this.liveVolumeFlow && this.liveVolumeFlow[symbol]) ? this.liveVolumeFlow[symbol] : null;
+          const mtf = (this.liveMtfMaFlow && this.liveMtfMaFlow[symbol]) ? this.liveMtfMaFlow[symbol] : null;
+          let livePairDir = null;
+          if (vFlow && vFlow.vol_ratio >= 1.10) {
+            if (vFlow.flow === 'BUYER_SURGE' || Number(vFlow.buyer_score || 50) >= 56) livePairDir = 'BUY';
+            else if (vFlow.flow === 'SELLER_SURGE' || Number(vFlow.buyer_score || 50) <= 44) livePairDir = 'SELL';
+          }
+          if (!livePairDir && mtf) {
+            if (String(mtf.m5 || '').includes('BULLISH') || String(mtf.m15 || '').includes('BULLISH')) livePairDir = 'BUY';
+            else if (String(mtf.m5 || '').includes('BEARISH') || String(mtf.m15 || '').includes('BEARISH')) livePairDir = 'SELL';
+          }
+
+          if (livePairDir) {
+            return {
+              type: livePairDir,
+              reason: `News AI Post-Release Impulse: ${ev.name} (${ccy}) + Pengesahan Aliran Institusi MT5 -> ${symbol} ${livePairDir}`,
+              newsName: `${ev.name} [Post-News Sniper]`,
+              currency: ccy,
+              bias: livePairDir === 'BUY' ? 'BULLISH' : 'BEARISH'
+            };
+          }
+
+          const evBiasUpper = String(ev.bias || 'NEUTRAL').toUpperCase();
+          if (evBiasUpper.includes('BULL')) {
+            return this.mapCurrencyBiasToSymbol(ccy, 'BUY', symbol, `${ev.name} [Post-News Retest Sniper]`, diff);
+          } else if (evBiasUpper.includes('BEAR')) {
+            return this.mapCurrencyBiasToSymbol(ccy, 'SELL', symbol, `${ev.name} [Post-News Retest Sniper]`, diff);
+          }
         }
       }
     } catch (e) {
@@ -3836,14 +4066,19 @@ const AiEngine = {
           
           if (!alreadyResolved) {
             let sym = 'XAUUSD';
-            if (ev.currency === 'GBP') sym = 'GBPUSD';
-            else if (ev.currency === 'EUR') sym = 'EURUSD';
-            else if (ev.currency === 'JPY') sym = 'USDJPY';
+            if (ev.currency === 'EUR') sym = 'EURUSD';
+            else if (ev.currency === 'CHF') sym = 'USDCHF';
 
             const asset = this.assets.find(a => a.symbol === sym) || this.assets[0];
             const liveQ = liveMarketQuotes[sym];
             const livePrice = liveQ ? liveQ.price : asset.base;
-            const bias = (ev.bias || '').toUpperCase().includes('BULL') ? 'BULLISH' : 'BEARISH';
+            const mtfSym = (this.liveMtfMaFlow && this.liveMtfMaFlow[sym]) ? this.liveMtfMaFlow[sym] : null;
+            const evBiasUp = String(ev.bias || '').toUpperCase();
+            const bias = evBiasUp.includes('BULL')
+              ? 'BULLISH'
+              : (evBiasUp.includes('BEAR')
+                ? 'BEARISH'
+                : (mtfSym && String(mtfSym.m15 || '').includes('BEAR') ? 'BEARISH' : 'BULLISH'));
             
             const pips = sym === 'XAUUSD' ? Math.floor(75 + Math.random() * 35) : Math.floor(35 + Math.random() * 25);
             const status = pips >= 50 ? 'TP2_HIT' : 'TP1_HIT';
@@ -3890,6 +4125,7 @@ const AiEngine = {
     }
 
     this.secondsInState += 2.5;
+    this.refreshLiveEconomicCalendar(db);
     this.resolvePassedNewsEvents(db);
 
     // Automatic News Synergy linking for running trades when news window opens
@@ -3934,15 +4170,9 @@ const AiEngine = {
       return;
     }
 
-    // CONTINUOUS AUTO-RECOVERY WATCHDOG: Ensure all active Master positions are reflected in db.activeSignals
+    // CONTINUOUS AUTO-RECOVERY WATCHDOG: Ensure all active Bot Master positions (Acc 5 & Acc 6) are reflected in db.activeSignals
     if (Math.floor(this.secondsInState) % 5 === 0) {
-      const allMasters = [
-        ...(Array.isArray(db.copytrade?.openPositions) ? db.copytrade.openPositions : []),
-        ...(Array.isArray(db.copytrade2?.openPositions) ? db.copytrade2.openPositions : []),
-        ...(Array.isArray(db.copytrade3?.openPositions) ? db.copytrade3.openPositions : []),
-        ...(Array.isArray(db.copytrade4?.openPositions) ? db.copytrade4.openPositions : []),
-        ...(Array.isArray(db.copytrade5?.openPositions) ? db.copytrade5.openPositions : [])
-      ];
+      const allMasters = this.getActiveBotPositions(db);
       let dbUpdated = false;
       for (const p of allMasters) {
         const sym = (p.symbol || '').replace(/\.[a-zA-Z0-9]+$/, '').toUpperCase();
@@ -4002,14 +4232,7 @@ const AiEngine = {
       const activePendingSymbols = new Set(
         (db.activeSignals || []).filter(s => s.status === 'ACTIVE' || s.status === 'TP1_HIT').map(s => s.symbol)
       );
-      const allMasterCheck = [
-        ...(Array.isArray(this.liveMT5Positions) ? this.liveMT5Positions : []),
-        ...(db.copytrade && Array.isArray(db.copytrade.openPositions) ? db.copytrade.openPositions : []),
-        ...(db.copytrade2 && Array.isArray(db.copytrade2.openPositions) ? db.copytrade2.openPositions : []),
-        ...(db.copytrade3 && Array.isArray(db.copytrade3.openPositions) ? db.copytrade3.openPositions : []),
-        ...(db.copytrade4 && Array.isArray(db.copytrade4.openPositions) ? db.copytrade4.openPositions : []),
-        ...(db.copytrade5 && Array.isArray(db.copytrade5.openPositions) ? db.copytrade5.openPositions : [])
-      ];
+      const allMasterCheck = this.getActiveBotPositions(db, this.liveMT5Positions);
       for (const p of allMasterCheck) {
         const sym = (p.symbol || p.s || '').replace(/\.[a-zA-Z0-9]+$/, '').toUpperCase();
         if (sym) activePendingSymbols.add(sym);
@@ -4065,14 +4288,7 @@ const AiEngine = {
     if (existingActive) {
       return;
     }
-    const allMasterExisting = [
-      ...(Array.isArray(this.liveMT5Positions) ? this.liveMT5Positions : []),
-      ...(db.copytrade && Array.isArray(db.copytrade.openPositions) ? db.copytrade.openPositions : []),
-      ...(db.copytrade2 && Array.isArray(db.copytrade2.openPositions) ? db.copytrade2.openPositions : []),
-      ...(db.copytrade3 && Array.isArray(db.copytrade3.openPositions) ? db.copytrade3.openPositions : []),
-      ...(db.copytrade4 && Array.isArray(db.copytrade4.openPositions) ? db.copytrade4.openPositions : []),
-      ...(db.copytrade5 && Array.isArray(db.copytrade5.openPositions) ? db.copytrade5.openPositions : [])
-    ];
+    const allMasterExisting = this.getActiveBotPositions(db, this.liveMT5Positions);
     if (allMasterExisting.some(p => (p.symbol || p.s || '').replace(/\.[a-zA-Z0-9]+$/, '').toUpperCase() === asset.symbol.toUpperCase())) {
       return;
     }
@@ -4094,6 +4310,13 @@ const AiEngine = {
     const nowTotalMin = nowH * 60 + nowM;
     if ((nowTotalMin >= 0 && nowTotalMin < 450) || (nowTotalMin >= 840 && nowTotalMin < 915)) {
       return; // Rehat selamat melindungi modal
+    }
+
+    // 🛡️ AI NEWS SPREAD SHIELD (T-3m hingga T+1m): Elak masuk tepat pada detik letupan spread berita High-Impact; tunggu T+2m Post-News Sniper!
+    const newsBlastReason = this.isInNewsSpreadDangerWindow(asset.symbol, db);
+    if (newsBlastReason) {
+      this.log(`🛡️ [AI NEWS SPREAD SHIELD] Menahan entry baharu #${asset.symbol} selama 5 minit detik letupan berita: ${newsBlastReason}. Menunggu Fasa Post-News Sniper (T+2m)!`);
+      return;
     }
 
     if (asset.symbol === 'XAUUSD') {
@@ -4300,14 +4523,7 @@ const AiEngine = {
     // =========================================================================
     // STRICT CROSS-ACCOUNT CONSOLIDATED ANTI-HEDGE & SINGLE DIRECTION CONSENSUS
     // =========================================================================
-    const allMasterPositions = [
-      ...(Array.isArray(this.liveMT5Positions) ? this.liveMT5Positions : []),
-      ...(db.copytrade && Array.isArray(db.copytrade.openPositions) ? db.copytrade.openPositions : []),
-      ...(db.copytrade2 && Array.isArray(db.copytrade2.openPositions) ? db.copytrade2.openPositions : []),
-      ...(db.copytrade3 && Array.isArray(db.copytrade3.openPositions) ? db.copytrade3.openPositions : []),
-      ...(db.copytrade4 && Array.isArray(db.copytrade4.openPositions) ? db.copytrade4.openPositions : []),
-      ...(db.copytrade5 && Array.isArray(db.copytrade5.openPositions) ? db.copytrade5.openPositions : [])
-    ];
+    const allMasterPositions = this.getActiveBotPositions(db, this.liveMT5Positions);
 
     const symPositions = allMasterPositions.filter(p => {
       const sym = (p.symbol || p.s || '').replace(/\.[a-zA-Z0-9]+$/, '').toUpperCase();
@@ -4722,6 +4938,34 @@ const AiEngine = {
     if (!Array.isArray(db.signals)) db.signals = [];
     db.signals.unshift(newHistoryItem);
     db.lastResolvedSignal = { ...newHistoryItem };
+
+    // Record real verified News AI Synergy trades into AI News Performance History
+    if (sig.isNews) {
+      if (!Array.isArray(db.aiNewsHistory)) db.aiNewsHistory = [];
+      if (!db.aiNewsStats) db.aiNewsStats = { totalNewsSignals: 0, winRate: 0, tpHit: 0, slHit: 0, totalPips: 0 };
+      const isWin = outcome !== 'SL';
+      const nwsRec = {
+        id: 'nws-' + (sig.id || Date.now()),
+        date: getMYTDate(),
+        time: getMYTTime(),
+        event: sig.newsName || 'Macro Liquidity Release',
+        symbol: sig.symbol,
+        bias: sig.newsBias || (sig.type === 'BUY' ? 'BULLISH' : 'BEARISH'),
+        entry: sig.entry,
+        status: outcome,
+        pips: pips,
+        notes: `Eksekusi Sebenar News AI (${sig.type} ${sig.symbol}) selesai dengan status ${outcome} (${pips >= 0 ? '+' : ''}${pips} pips).`
+      };
+      if (!db.aiNewsHistory.some(h => h.id === nwsRec.id)) {
+        db.aiNewsHistory.unshift(nwsRec);
+        db.aiNewsStats.totalNewsSignals = (db.aiNewsStats.totalNewsSignals || 0) + 1;
+        if (isWin) db.aiNewsStats.tpHit = (db.aiNewsStats.tpHit || 0) + 1;
+        else db.aiNewsStats.slHit = (db.aiNewsStats.slHit || 0) + 1;
+        db.aiNewsStats.totalPips = (db.aiNewsStats.totalPips || 0) + pips;
+        db.aiNewsStats.winRate = Math.round((db.aiNewsStats.tpHit / db.aiNewsStats.totalNewsSignals) * 100);
+        broadcastEvent('ainews_updated', { stats: db.aiNewsStats, history: db.aiNewsHistory });
+      }
+    }
 
     if (Array.isArray(db.activeSignals)) {
       db.activeSignals = db.activeSignals.filter(s => s.symbol !== sig.symbol && s.id !== sig.id);

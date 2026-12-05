@@ -87,7 +87,7 @@ if (Test-Path $srcBridge) {
                     $c | Add-Member -NotePropertyName server_url -NotePropertyValue "https://amaterasux.com" -Force
                     $c | Add-Member -NotePropertyName execution_mode -NotePropertyValue "SPLIT_TP" -Force
                     $c | Add-Member -NotePropertyName auto_breakeven -NotePropertyValue $true -Force
-                    $c | Add-Member -NotePropertyName gold_min_be_pips -NotePropertyValue 35.0 -Force
+                    $c | Add-Member -NotePropertyName gold_min_be_pips -NotePropertyValue 55.0 -Force
                     $c | Add-Member -NotePropertyName dynamic_floating_atr -NotePropertyValue $true -Force
                     $c | Add-Member -NotePropertyName allowed_pairs -NotePropertyValue @("XAUUSD", "USDCHF", "EURUSD") -Force
                     $c | Add-Member -NotePropertyName omniquant_gatekeeper_enabled -NotePropertyValue $false -Force
@@ -105,7 +105,7 @@ if (Test-Path $srcBridge) {
                         $c | Add-Member -NotePropertyName max_account_positions -NotePropertyValue 13 -Force
                         $c | Add-Member -NotePropertyName max_account_lots -NotePropertyValue 2.60 -Force
                         $c | Add-Member -NotePropertyName daily_profit_target_pct -NotePropertyValue 25.0 -Force
-                        $c | Add-Member -NotePropertyName daily_profit_target_usc -NotePropertyValue 2500.0 -Force
+                        if ($c.PSObject.Properties["daily_profit_target_usc"]) { $c.PSObject.Properties.Remove("daily_profit_target_usc") }
                     } elseif ($lgStr -match "5100242908") {
                         $c | Add-Member -NotePropertyName lot_size -NotePropertyValue 0.05 -Force
                         $c | Add-Member -NotePropertyName custom_lot_map -NotePropertyValue @{ XAUUSD = 0.05; USDCHF = 0.05; EURUSD = 0.05 } -Force
@@ -113,7 +113,7 @@ if (Test-Path $srcBridge) {
                         $c | Add-Member -NotePropertyName max_account_positions -NotePropertyValue 12 -Force
                         $c | Add-Member -NotePropertyName max_account_lots -NotePropertyValue 1.00 -Force
                         $c | Add-Member -NotePropertyName daily_profit_target_pct -NotePropertyValue 25.0 -Force
-                        $c | Add-Member -NotePropertyName daily_profit_target_usd -NotePropertyValue 1250.0 -Force
+                        if ($c.PSObject.Properties["daily_profit_target_usd"]) { $c.PSObject.Properties.Remove("daily_profit_target_usd") }
                     } elseif ($lgStr -match "5100143596|5100256422") {
                         $c | Add-Member -NotePropertyName mt5_login -NotePropertyValue 5100143596 -Force
                         $c | Add-Member -NotePropertyName mt5_password -NotePropertyValue '!Kf0dd4w' -Force
@@ -145,6 +145,27 @@ foreach ($pf in @(
     "C:\AmaterasuX_Acc6\pause_trading.flag"
 )) {
     if (Test-Path $pf) { Remove-Item $pf -Force -ErrorAction SilentlyContinue }
+}
+
+# 5.5 Sync & Auto-Restart Amaterasu X Main Server (:3000 -> amaterasux.com & AI News Engine)
+$srcServerJs = Join-Path $RepoDir "server.js"
+if ((Test-Path $srcServerJs) -and (Test-Path "C:\AmaterasuX")) {
+    if ((Resolve-Path $RepoDir).Path -ne (Resolve-Path "C:\AmaterasuX").Path) {
+        Copy-Item $srcServerJs "C:\AmaterasuX\server.js" -Force -ErrorAction SilentlyContinue
+    }
+    $n3000 = netstat -ano | Select-String -Pattern ":3000\s+.*LISTENING"
+    foreach ($nl in $n3000) {
+        $nPid = [int](($nl.ToString().Trim() -split "\s+")[-1])
+        if ($nPid -gt 4) { Stop-Process -Id $nPid -Force -ErrorAction SilentlyContinue }
+    }
+    Start-Sleep -Milliseconds 600
+    $nodeExe = if (Test-Path "C:\AmaterasuX\node.exe") { "C:\AmaterasuX\node.exe" } else { "node.exe" }
+    try {
+        $stNode = ([WMIClass]"Win32_ProcessStartup").CreateInstance()
+        $stNode.ShowWindow = 0
+        [void]([WMIClass]"Win32_Process").Create("`"$nodeExe`" server.js", "C:\AmaterasuX", $stNode)
+    } catch {}
+    Write-Host "[OK] Pelayan Amaterasu X & AI News (:3000) disegar semula." -ForegroundColor Green
 }
 
 # 6. Restart OMNIQUANT FX Unified Server (:3005 & :8005) + 24/7 Watchdog

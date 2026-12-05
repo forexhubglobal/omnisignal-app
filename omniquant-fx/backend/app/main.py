@@ -366,6 +366,11 @@ async def receive_amaterasu_bridge_heartbeat(request: Request):
             for p in open_pos[:12]
         ]
 
+        daily_reached = bool(acc_info.get("dailyTargetReached", False))
+        daily_ret_pct = round(float(acc_info.get("dailyReturnPct", 0.0)), 2)
+        if daily_reached:
+            lbl = f"{lbl} · 🎯+25% CAPAI (SAMBUNG ESOK)"
+
         SYNCED_MT5_ACCOUNTS[lg] = {
             "login": lg,
             "label": lbl,
@@ -377,6 +382,11 @@ async def receive_amaterasu_bridge_heartbeat(request: Request):
             "currency": str(acc_info.get("currency") or def_ccy),
             "win_rate": round(float(acc_info.get("winRate", 0.0)), 1),
             "realized_profit": round(float(acc_info.get("realizedProfit", 0.0)), 2),
+            "daily_gain": round(float(acc_info.get("dailyGain", 0.0)), 2),
+            "daily_target": round(float(acc_info.get("dailyTarget", 0.0)), 2),
+            "daily_return_pct": daily_ret_pct,
+            "daily_target_reached": daily_reached,
+            "cycle_date_myt": str(acc_info.get("cycleDateMyt") or ""),
             "open_positions_count": len(open_pos),
             "positions": formatted_pos,
             "last_seen_epoch": now_ts,

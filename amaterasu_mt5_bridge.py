@@ -245,70 +245,148 @@ class AmaterasuBridge:
             print(f" • Simbol Dikesan: {len(self.broker_symbols)} pasaran sedia didagangkan.")
         
         self.login = str(getattr(account, "login", self.login))
-        
-        # DYNAMIC PROFIT TARGET: 25% Sehari (atau mengikut konfigurasi bridge_config.json)
-        configured_target_pct = float(self.config.get("daily_profit_target_pct", 25.0))
-        starting_bal = float(account.balance)
-        
-        if self.is_cent_account:
-            default_usc = (starting_bal * (configured_target_pct / 100.0)) if starting_bal > 0 else 2500.0
-            cfg_target_usc = float(self.config.get("daily_profit_target_usc", default_usc))
-            self.account_profit_target_usc = max(cfg_target_usc, default_usc)
-            self.account_profit_target_usd = self.account_profit_target_usc / 100.0
-            target_display = f"{self.account_profit_target_usc:,.0f} USC (${self.account_profit_target_usd:,.2f} USD | +{configured_target_pct:.0f}%)"
-        else:
-            default_usd = (starting_bal * (configured_target_pct / 100.0)) if starting_bal > 0 else 1250.0
-            cfg_target_usd = float(self.config.get("daily_profit_target_usd", default_usd))
-            # Pastikan akaun Standard besar ($5K #5100242908) menggunakan sasaran sebenar 25% (~$1,125-$1,250), bukan cap $25 lama!
-            self.account_profit_target_usd = max(cfg_target_usd, default_usd)
-            if str(self.login) == "5100242908":
-                self.account_profit_target_usd = max(self.account_profit_target_usd, 1250.0)
-            target_display = f"${self.account_profit_target_usd:,.2f} USD (+{configured_target_pct:.0f}%)"
-        
         self.account_target_reached = False
         self.realized_baseline_offset = 0.0
         self.session_baseline_equity = float(account.equity)
         self.last_target_log_time = 0
-        print(f" • Circuit Breaker: Had Untung Harian {target_display} (Capai 25% Sehari Stop Trade)")
+
+        # KITARAN HARIAN AUTOMATIK (+25% SEHARI -> STOP & KUNCI PROFIT -> AUTO-SAMBUNG ESOK PAGI)
+        self._sync_daily_cycle_myt(force_init=True)
+        configured_target_pct = float(self.config.get("daily_profit_target_pct", 25.0))
+        if self.is_cent_account:
+            target_display = f"{self.account_profit_target_usc:,.0f} USC (${self.account_profit_target_usd:,.2f} USD | +{configured_target_pct:.0f}%)"
+        else:
+            target_display = f"${self.account_profit_target_usd:,.2f} USD (+{configured_target_pct:.0f}%)"
+        print(f" • Kitaran 25%   : Sasaran Hari Ini {target_display} | Status: {'SUDAH CAPAI (REHAT SEHINGGA ESOK)' if self.account_target_reached else 'AKTIF BERDAGANG'}")
 
         return True
 
-    def get_account_profit_gain(self):
-        """Kira keuntungan bersih akaun ini (sama ada realized closed deals hari ini atau session equity gain)"""
+    def _daily_cycle_file(self):
+        login_tag = str(getattr(self, "login", "") or self.config.get("mt5_login", "default"))
+        return os.path.join(BASE_DIR, f"daily_cycle_{login_tag}.json")
+
+    def _get_all_time_net_deposits(self):
         try:
+            deals = mt5.history_deals_get(datetime(2020, 1, 1), datetime.now() + timedelta(days=2))
+            if not deals:
+                return 0.0
+            return float(sum(d.profit for d in deals if int(getattr(d, "type", -1)) == 2))
+        except Exception:
+            return 0.0
+
+    def _is_bot_position(self, p):
+        comm = str(getattr(p, "comment", "") or "")
+        return (int(getattr(p, "magic", 0) or 0) == int(self.magic_number)) or comm.startswith(("AmaterasuX", "CoachAzwanDollarMaker", "OMNI"))
+
+    def _save_daily_cycle_state(self):
+        try:
+            state = {
+                "date_myt": getattr(self, "current_cycle_date_myt", ""),
+                "login": str(getattr(self, "login", "")),
+                "day_start_balance": float(getattr(self, "day_start_balance", 0.0)),
+                "day_start_net_deposits": float(getattr(self, "day_start_net_deposits", 0.0)),
+                "target_pct": float(self.config.get("daily_profit_target_pct", 25.0)),
+                "target_amount": float(self.account_profit_target_usc if getattr(self, "is_cent_account", False) else self.account_profit_target_usd),
+                "target_reached": bool(getattr(self, "account_target_reached", False)),
+            }
+            with open(self._daily_cycle_file(), "w", encoding="utf-8") as f:
+                json.dump(state, f, indent=2)
+        except Exception:
+            pass
+
+    def _sync_daily_cycle_myt(self, force_init=False, manual_reset=False):
+        """
+        Urus Kitaran Harian 24-Jam Waktu Malaysia (MYT UTC+8):
+        - Setiap hari baharu MYT, auto-reset `account_target_reached = False` dan kira sasaran +25% baharu (compounding).
+        - Kekalkan rekod dalam `daily_cycle_<login>.json` supaya restart bridge tidak menghilangkan memori untung hari ini.
+        """
+        acc = mt5.account_info()
+        if not acc:
+            return
+        now_myt = datetime.now(timezone(timedelta(hours=8)))
+        today_str = now_myt.strftime("%Y-%m-%d")
+        configured_pct = float(self.config.get("daily_profit_target_pct", 25.0))
+        cur_bal = float(getattr(acc, "balance", 0.0) or 0.0)
+        cur_net_dep = self._get_all_time_net_deposits()
+
+        saved = None
+        c_file = self._daily_cycle_file()
+        if (not manual_reset) and os.path.exists(c_file):
+            try:
+                with open(c_file, "r", encoding="utf-8") as f:
+                    cand = json.load(f)
+                    if isinstance(cand, dict) and cand.get("date_myt") == today_str:
+                        saved = cand
+            except Exception:
+                saved = None
+
+        prev_date = getattr(self, "current_cycle_date_myt", None)
+        if saved and (force_init or prev_date != today_str):
+            self.current_cycle_date_myt = today_str
+            self.day_start_balance = float(saved.get("day_start_balance") or cur_bal)
+            if self.day_start_balance <= 0 and cur_bal > 0:
+                self.day_start_balance = cur_bal
+            self.day_start_net_deposits = float(saved.get("day_start_net_deposits", cur_net_dep))
+            self.account_target_reached = bool(saved.get("target_reached", False))
+        elif manual_reset or (prev_date != today_str):
+            was_locked = bool(getattr(self, "account_target_reached", False))
+            self.current_cycle_date_myt = today_str
+            self.day_start_balance = cur_bal
+            self.day_start_net_deposits = cur_net_dep
+            self.account_target_reached = False
+            self.session_baseline_equity = float(getattr(acc, "equity", cur_bal))
+            if prev_date and prev_date != today_str:
+                print(
+                    f"\n{Colors.GREEN}{Colors.BOLD}🌅 [KITARAN HARI BAHARU {today_str} MYT] Akaun #{acc.login} AUTO-SAMBUNG DAGANGAN! "
+                    f"Modal Mula Hari Ini: {self.account_currency} {cur_bal:,.2f} (Sasaran +{configured_pct:.0f}%){Colors.RESET}\n"
+                )
+            elif was_locked and manual_reset:
+                print(f"\n{Colors.GREEN}{Colors.BOLD}🔄 [KITARAN DIRESET] Modal asas dikemas kini ke {self.account_currency} {cur_bal:,.2f}.{Colors.RESET}\n")
+
+        base_bal = float(getattr(self, "day_start_balance", cur_bal) or cur_bal)
+        raw_target = round(base_bal * (configured_pct / 100.0), 2) if base_bal > 0 else (2500.0 if self.is_cent_account else 25.0)
+        if self.is_cent_account:
+            self.account_profit_target_usc = max(raw_target, 100.0)
+            self.account_profit_target_usd = round(self.account_profit_target_usc / 100.0, 2)
+        else:
+            self.account_profit_target_usd = max(raw_target, 5.0)
+            self.account_profit_target_usc = round(self.account_profit_target_usd * 100.0, 0)
+
+        if force_init or manual_reset or (prev_date != today_str):
+            self._save_daily_cycle_state()
+
+    def get_account_profit_gain(self):
+        """
+        Kira keuntungan bersih harian (MYT) yang 100% kebal perbezaan jam broker & bebas deposit/withdrawal:
+        Today Net Gain = (Current Equity - Day Start Balance) - Net Deposit/Withdrawal Hari Ini
+        """
+        try:
+            self._sync_daily_cycle_myt()
             acc = mt5.account_info()
             if not acc:
                 return 0.0, 0.0, 0.0
-            
-            if self.session_baseline_equity is None or self.session_baseline_equity <= 0:
-                self.session_baseline_equity = float(acc.equity)
 
-            equity_gain = float(acc.equity) - self.session_baseline_equity
+            cur_bal = float(getattr(acc, "balance", 0.0) or 0.0)
+            cur_eq = float(getattr(acc, "equity", 0.0) or 0.0)
+            base_bal = float(getattr(self, "day_start_balance", cur_bal) or cur_bal)
+            base_dep = float(getattr(self, "day_start_net_deposits", 0.0) or 0.0)
+            cur_dep = self._get_all_time_net_deposits()
+            dep_delta_today = cur_dep - base_dep
 
-            # Kira closed deals hari ini
-            now_dt = datetime.now()
-            start_today = datetime(now_dt.year, now_dt.month, now_dt.day, 0, 0, 0)
-            deals = mt5.history_deals_get(start_today, now_dt)
-            realized_today = 0.0
-            if deals:
-                for d in deals:
-                    if d.entry == mt5.DEAL_ENTRY_OUT:
-                        realized_today += (d.profit + d.swap + d.commission)
-
-            positions = mt5.positions_get() or []
-            floating = sum(p.profit for p in positions)
-            offset = float(getattr(self, "realized_baseline_offset", 0.0) or 0.0)
-            total_today_gain = (realized_today - offset) + floating
-
-            # Untung bersih harian dinilai daripada closed trading deals + floating (Deposit dikecualikan)
-            effective_gain = total_today_gain
+            realized_today = (cur_bal - base_bal) - dep_delta_today
+            floating = cur_eq - cur_bal
+            effective_gain = realized_today + floating
             return effective_gain, realized_today, floating
         except Exception:
             return 0.0, 0.0, 0.0
 
     def check_account_profit_target(self):
-        """Semak jika akaun ini telah mencapai sasaran +2,500 USC / +$25.00 USD"""
-        # Semak arahan resume daripada Tengku Khairi (resume_trading.flag)
+        """
+        Kitaran Disiplin Bos (+25% Sehari -> Tutup Semua Posisi Bot & Kunci Profit -> Stop Hari Ini -> Auto-Sambung Esok!)
+        """
+        self._sync_daily_cycle_myt()
+
+        # Semak arahan resume manual (resume_trading.flag) jika Bos mahu paksa sambung pada hari yang sama
         flag_candidates = [
             os.path.join(BASE_DIR, "resume_trading.flag"),
         ]
@@ -318,11 +396,9 @@ class AmaterasuBridge:
                     os.remove(f_path)
                 except Exception:
                     pass
+                self._sync_daily_cycle_myt(manual_reset=True)
                 acc = mt5.account_info()
-                if acc:
-                    self.session_baseline_equity = float(acc.equity)
-                self.account_target_reached = False
-                print(f"\n{Colors.GREEN}{Colors.BOLD}🚀 [ARAHAN RESUME DITERIMA] Arahan Tengku Khairi disahkan! Akaun #{getattr(acc, 'login', '')} memulakan pusingan dagangan baharu.{Colors.RESET}\n")
+                print(f"\n{Colors.GREEN}{Colors.BOLD}🚀 [ARAHAN RESUME DITERIMA] Akaun #{getattr(acc, 'login', '')} memulakan pusingan baharu.{Colors.RESET}\n")
                 return False
 
         if self.account_target_reached:
@@ -331,20 +407,28 @@ class AmaterasuBridge:
         gain, realized, floating = self.get_account_profit_gain()
         target = self.account_profit_target_usc if getattr(self, "is_cent_account", True) else self.account_profit_target_usd
 
-        if gain >= target:
+        if target > 0 and gain >= target:
+            # TUTUP SERTA-MERTA SEMUA POSISI FLOATING MILIK BOT SUPAYA +25% TERKUNCI 100% DALAM BALANCE (ZERO FLOATING)!
+            all_pos = mt5.positions_get() or []
+            closed_cnt = 0
+            for p in all_pos:
+                if self._is_bot_position(p):
+                    if self.close_position_market(p, "DailyTarget+25%-Locked"):
+                        closed_cnt += 1
+
             self.account_target_reached = True
+            self._save_daily_cycle_state()
+
             acc = mt5.account_info()
             login_str = getattr(acc, "login", "")
             usd_equiv = (gain / 100.0) if getattr(self, "is_cent_account", True) else gain
-            cur_bal = float(getattr(acc, "balance", 0.0))
-            cur_eq = float(getattr(acc, "equity", 0.0))
             now_myt = datetime.now(timezone(timedelta(hours=8))).strftime("%d %b %Y (%H:%M MYT)")
             print(f"\n{Colors.GREEN}{Colors.BOLD}=======================================================================")
-            print(f"🎯 [SASARAN PROFIT TERCAPAI] AKAUN #{login_str} UNTUNG +{gain:,.2f} {self.account_currency} (+${usd_equiv:,.2f} USD)!")
-            print(f"🛑 Mengikut arahan Tengku Khairi: Akaun ini BERHENTI membuka order baharu.")
-            print(f"🔒 Posisi sedia ada tetap dilindungi oleh Break-Even & Trailing Stop secara automatik.")
-            print(f"⏳ Menunggu arahan Tengku Khairi ('start balik') untuk mula berdagang semula.")
-            print(f"ℹ️ Sistem Amaterasu X & akaun-akaun lain kekal beroperasi seperti biasa.")
+            print(f"🎯 [SASARAN HARIAN +25% TERCAPAI] AKAUN #{login_str} UNTUNG +{gain:,.2f} {self.account_currency} (+${usd_equiv:,.2f} USD)!")
+            if closed_cnt > 0:
+                print(f"💰 {closed_cnt} posisi terbuka Bot telah ditutup automatik untuk mengunci 100% profit ke dalam Balance (Zero Floating)!")
+            print(f"🛑 Akaun ini BERHENTI & BEREHAT untuk baki hari ini mengikut Kitaran +25% Bos.")
+            print(f"🌅 Sistem akan AUTO-SAMBUNG semula secara automatik esok jam 07:30 AM MYT!")
             print(f"======================================================================={Colors.RESET}\n")
 
             # Auto-broadcast Target Kemenangan ke Telegram Community Channel (Hard Selling Pilihan 1)
@@ -411,6 +495,7 @@ class AmaterasuBridge:
                             self.close_position_market(p, "MaxDD-15%")
 
                 self.account_target_reached = True
+                self._save_daily_cycle_state()
 
                 now_myt = datetime.now(timezone(timedelta(hours=8))).strftime("%d %b %Y (%H:%M MYT)")
                 loss_usd = (abs(floating) / 100.0) if getattr(self, "is_cent_account", True) else abs(floating)
@@ -1516,12 +1601,36 @@ class AmaterasuBridge:
             print(f"{Colors.YELLOW}⚠️ [ENTRY DITANGGUHKAN] Order #{clean_sym} tidak dibuka ({rej_why}).{Colors.RESET}")
 
     def apply_breakeven_for_symbol(self, raw_symbol, sig_data=None):
-        # ARAHAN BOS: SL & TP KEKAL STATIK 100%. DILARANG UBAH ATAU TUTUP AWAL!
-        return
+        """Kunci Stop Loss ke Break-Even Bernafas & Trailing bagi posisi terbuka milik Bot sahaja"""
+        if not self.auto_be:
+            return
+
+        broker_sym = self.resolve_symbol(raw_symbol)
+        all_positions = mt5.positions_get()
+        if not all_positions:
+            return
+
+        matching_positions = [
+            p for p in all_positions
+            if (p.symbol == broker_sym or p.symbol.split('.')[0].upper() == str(raw_symbol).upper())
+            and self._is_bot_position(p)
+        ]
+        for p in matching_positions:
+            self.check_and_apply_position_be(p, sig_data)
 
     def check_and_apply_position_be(self, p, sig_data=None):
-        # ARAHAN BOS: SL & TP KEKAL STATIK 100%. DILARANG UBAH ATAU TUTUP AWAL!
-        return
+        """Kunci Stop Loss ke Break-Even Bernafas (+55p Gold -> kunci +5p) & Trailing Bertangga untuk posisi Bot sahaja"""
+        if not self.auto_be or (not self._is_bot_position(p)):
+            return
+
+        sym_info = mt5.symbol_info(p.symbol)
+        if not sym_info:
+            return
+
+        digits = sym_info.digits
+        point = sym_info.point
+        is_buy = (p.type == mt5.POSITION_TYPE_BUY)
+        open_price = p.price_open
 
         tick = mt5.symbol_info_tick(p.symbol)
         if not tick:
@@ -2167,10 +2276,12 @@ class AmaterasuBridge:
                                 "ask": tick.ask
                             }
                 pos_list = []
+                bot_pos_list = []
                 all_pos = mt5.positions_get()
                 if all_pos:
                     for p in all_pos:
-                        pos_list.append({
+                        is_bot_p = self._is_bot_position(p)
+                        p_item = {
                             "ticket": p.ticket,
                             "symbol": p.symbol.split('.')[0].upper(),
                             "type": "BUY" if p.type == 0 else "SELL",
@@ -2179,8 +2290,12 @@ class AmaterasuBridge:
                             "currentPrice": p.price_current,
                             "sl": p.sl,
                             "tp": p.tp,
-                            "profit": p.profit
-                        })
+                            "profit": p.profit,
+                            "isBot": bool(is_bot_p)
+                        }
+                        pos_list.append(p_item)
+                        if is_bot_p:
+                            bot_pos_list.append(p_item)
                 acc = mt5.account_info()
                 acc_info = None
                 if acc:
@@ -2217,6 +2332,15 @@ class AmaterasuBridge:
                             winrate = round((won_trades / closed_trades * 100), 1) if closed_trades > 0 else 100.0
                     except Exception:
                         pass
+                    daily_gain_val, daily_realized_val, _ = self.get_account_profit_gain()
+                    daily_target_val = float(
+                        self.account_profit_target_usc if getattr(self, "is_cent_account", False) else self.account_profit_target_usd
+                    )
+                    daily_pct_val = round((daily_gain_val / daily_target_val) * 25.0, 2) if daily_target_val > 0 else 0.0
+                    cur_login_s = str(acc.login)
+                    def_on_flag = False if cur_login_s == "5100221532" else True
+                    is_trade_on = bool(getattr(self, "account_trading_enabled", def_on_flag))
+
                     acc_info = {
                         "balance": float(acc.balance),
                         "equity": float(acc.equity),
@@ -2231,7 +2355,15 @@ class AmaterasuBridge:
                         "realizedProfit": float(trade_profit),
                         "closedTrades": int(closed_trades),
                         "wonTrades": int(won_trades),
-                        "winRate": float(winrate)
+                        "winRate": float(winrate),
+                        "tradingEnabled": is_trade_on,
+                        "dayStartBalance": float(getattr(self, "day_start_balance", acc.balance)),
+                        "dailyGain": round(float(daily_gain_val), 2),
+                        "dailyRealized": round(float(daily_realized_val), 2),
+                        "dailyTarget": round(float(daily_target_val), 2),
+                        "dailyReturnPct": daily_pct_val,
+                        "dailyTargetReached": bool(getattr(self, "account_target_reached", False)),
+                        "cycleDateMyt": str(getattr(self, "current_cycle_date_myt", ""))
                     }
 
                 # INSTITUTIONAL VOLUME FLOW RADAR TELEMETRY
@@ -2251,8 +2383,9 @@ class AmaterasuBridge:
                 for u in urls:
                     try:
                         resp = requests.post(f"{u.rstrip('/')}/api/market/sync-mt5", json={
-                            "quotes": quotes, 
+                            "quotes": quotes,
                             "openPositions": pos_list,
+                            "botOpenPositions": bot_pos_list,
                             "accountInfo": acc_info,
                             "volumeFlow": volume_flow,
                             "mtfMaFlow": mtf_ma_flow
@@ -2270,11 +2403,8 @@ class AmaterasuBridge:
                                         )
                                 if rj.get("resumeTrading") is True or rj.get("resetTarget") is True:
                                     if self.account_target_reached:
-                                        self.account_target_reached = False
-                                        acc = mt5.account_info()
-                                        if acc:
-                                            self.session_baseline_equity = float(acc.equity)
-                                        print(f"\n{Colors.GREEN}{Colors.BOLD}🚀 [REMOTE RESUME] Arahan START dari Pelayan disahkan! Enjin Dragon memulakan pusingan dagangan baharu.{Colors.RESET}\n")
+                                        self._sync_daily_cycle_myt(manual_reset=True)
+                                        print(f"\n{Colors.GREEN}{Colors.BOLD}🚀 [REMOTE RESUME] Arahan START dari Pelayan disahkan! Memulakan pusingan dagangan baharu.{Colors.RESET}\n")
                             except Exception:
                                 pass
                     except Exception:
